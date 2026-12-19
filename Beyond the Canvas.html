@@ -1,0 +1,3636 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="画布之外">
+<meta name="theme-color" content="#2B2521">
+<title>画布之外</title>
+<style>
+:root{
+  color-scheme: dark;
+  --ink:#2B2521;        /* 深炭木：画室桌面 */
+  --ink-2:#3A322B;      /* 抬起的表面 */
+  --ink-3:#4C4239;
+  --linen:#F4EFE3;      /* 亚麻画布 */
+  --linen-2:#E4DBC8;
+  --linen-3:#CFC2A8;
+  --chalk:#EFE7D8;      /* 暗底上的字 */
+  --chalk-dim:#A3957F;
+  --brass:#C9A15E;      /* 画框铜角 */
+  --brass-2:#8A6C36;
+  --seal:#B0574E;       /* 印章朱砂 */
+  --yes:#6E9E5E;
+  --no:#7A8391;
+  --r:22px;
+  --safe-t:env(safe-area-inset-top,0px);
+  --safe-b:env(safe-area-inset-bottom,0px);
+  --safe-l:env(safe-area-inset-left,0px);
+  --safe-r:env(safe-area-inset-right,0px);
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:var(--ink)}
+body{
+  font-family:"PingFang SC","Hiragino Sans GB","Noto Sans CJK SC","Source Han Sans SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+  color:var(--chalk);
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+  touch-action:manipulation;
+  font-synthesis-weight:none;
+}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+
+/* ── 画室底纹：木纹 + 顶部暖光 ───────────────────────── */
+#studio{
+  position:fixed;inset:0;z-index:0;
+  background:
+    radial-gradient(120% 80% at 50% -10%, #453B31 0%, #322B25 45%, #241F1B 100%);
+}
+#studio::after{
+  content:"";position:absolute;inset:0;opacity:.5;
+  background-image:
+    repeating-linear-gradient(96deg, rgba(255,238,205,.030) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(4deg, rgba(0,0,0,.16) 0 2px, transparent 2px 7px);
+  mix-blend-mode:overlay;
+}
+
+#app{position:fixed;inset:0;z-index:1}
+.screen{
+  position:absolute;inset:0;display:none;flex-direction:column;
+  padding:calc(18px + var(--safe-t)) calc(22px + var(--safe-r)) calc(18px + var(--safe-b)) calc(22px + var(--safe-l));
+}
+.screen.on{display:flex;animation:screenIn .34s cubic-bezier(.22,.8,.3,1) both}
+@keyframes screenIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+/* ── 通用：画布卡片 ─────────────────────────────────── */
+.canvas-mat{
+  background:linear-gradient(168deg,var(--linen) 0%,var(--linen-2) 100%);
+  border-radius:6px;
+  box-shadow:0 1px 0 rgba(255,255,255,.5) inset,
+             0 18px 40px -14px rgba(0,0,0,.7),
+             0 3px 10px rgba(0,0,0,.35);
+  position:relative;
+}
+.canvas-mat::after{ /* 画布经纬纹理 */
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:.5;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(120,100,70,.055) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(120,100,70,.055) 0 1px, transparent 1px 3px);
+}
+
+/* ── 按钮 ───────────────────────────────────────────── */
+.btn{
+  display:flex;align-items:center;justify-content:center;gap:.5em;
+  min-height:132px;border-radius:var(--r);
+  font-size:clamp(24px,2.6vw,34px);font-weight:600;letter-spacing:.02em;
+  transition:transform .12s ease, filter .12s ease, box-shadow .12s ease;
+  box-shadow:0 8px 0 -2px rgba(0,0,0,.34), 0 14px 26px -10px rgba(0,0,0,.55);
+  position:relative;overflow:hidden;
+}
+.btn:active{transform:translateY(4px);box-shadow:0 3px 0 -1px rgba(0,0,0,.34),0 6px 14px -8px rgba(0,0,0,.5)}
+.btn:focus-visible{outline:4px solid var(--brass);outline-offset:4px}
+.btn .glyph{font-size:1.55em;line-height:1}
+.btn-yes{background:linear-gradient(180deg,#7FB06C,#54804A);color:#0F1A0C}
+.btn-no{background:linear-gradient(180deg,#8A93A2,#5D6675);color:#0F1319}
+.btn-go{background:linear-gradient(180deg,#DCEFCF,#A8CCA0);color:#233017}
+.btn-quiet{background:linear-gradient(180deg,#4C4239,#38302A);color:var(--chalk);box-shadow:0 6px 0 -2px rgba(0,0,0,.3)}
+.btn-brass{background:linear-gradient(180deg,#E0BE7E,#A8823F);color:#2A1F0B}
+
+/* ── 屏 0 欢迎 ──────────────────────────────────────── */
+#s-welcome{align-items:center;justify-content:center;gap:clamp(16px,2.4vh,30px);text-align:center}
+.wordmark{
+  font-size:clamp(46px,7.2vw,104px);font-weight:600;letter-spacing:.15em;
+  text-indent:.15em;line-height:1.1;color:var(--chalk);
+  text-shadow:0 2px 0 rgba(0,0,0,.4);
+}
+.wordmark .dot{color:var(--brass)}
+.tagline{font-size:clamp(17px,2.1vw,26px);color:var(--chalk-dim);letter-spacing:.08em}
+#demoWrap{
+  width:min(74vw,660px);padding:clamp(9px,1.4vh,16px);
+  background:linear-gradient(150deg,#6A5540,#40342A 60%);
+  border-radius:9px;
+  box-shadow:0 26px 60px -20px rgba(0,0,0,.8), 0 0 0 1px rgba(201,161,94,.28) inset, 0 2px 0 rgba(255,225,180,.16) inset;
+}
+#demoWrap canvas{display:block;width:100%;height:auto;border-radius:2px;background:var(--linen)}
+
+/* ── 屏 1 选元素 ────────────────────────────────────── */
+.topbar{display:flex;align-items:center;justify-content:center;gap:10px;padding:2px 0 8px;min-height:34px}
+.pip{width:clamp(15px,1.7vw,22px);height:clamp(15px,1.7vw,22px);border-radius:50%;
+  border:2.5px solid var(--chalk-dim);transition:all .3s cubic-bezier(.3,1.4,.4,1)}
+.pip.liked{background:var(--yes);border-color:var(--yes);transform:scale(1.24)}
+.pip.noped{background:transparent;border-color:#4A4440;opacity:.55}
+.pip.now{transform:scale(1.6);box-shadow:0 0 0 6px rgba(201,161,94,.28);border-color:var(--brass)}
+
+#pickMain{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(8px,1.6vh,20px);min-height:0;position:relative}
+#card{
+  width:min(56vw,460px);max-height:100%;padding:clamp(14px,2.4vh,30px);
+  display:flex;flex-direction:column;align-items:center;gap:clamp(6px,1.2vh,16px);
+  transform:rotate(-1.4deg);
+}
+#card.flylike{animation:flylike .42s cubic-bezier(.4,0,.7,.2) forwards}
+#card.flynope{animation:flynope .42s ease-in forwards}
+@keyframes flylike{to{transform:rotate(9deg) translate(26vw,-26vh) scale(.55);opacity:0}}
+@keyframes flynope{to{transform:rotate(-6deg) translateY(9vh) scale(.9);opacity:0}}
+@keyframes cardIn{from{opacity:0;transform:rotate(-1.4deg) translateY(26px) scale(.94)}to{opacity:1;transform:rotate(-1.4deg)}}
+#card.enter{animation:cardIn .34s cubic-bezier(.2,1.2,.35,1) both}
+#cardArt{width:min(34vh,240px);height:min(34vh,240px);display:block}
+#cardArt svg,#cardArt img{width:100%;height:100%;display:block;object-fit:cover;border-radius:6px}
+.poolItem img,.phItem .phArt img{width:100%;height:100%;display:block;object-fit:cover}
+#cardName{font-size:clamp(34px,5vw,64px);font-weight:600;letter-spacing:.1em;text-indent:.1em;color:#2E2823;line-height:1}
+#cardHint{font-size:clamp(13px,1.5vw,18px);color:#8C7F68;letter-spacing:.05em;display:flex;align-items:center;gap:8px}
+#speakBtn{font-size:1.5em;line-height:1;color:var(--brass-2);padding:2px 8px}
+#undoBtn{font-size:1.02em;font-weight:600;line-height:1;color:var(--brass-2);
+  padding:5px 10px;margin-left:4px;border-radius:8px;letter-spacing:.04em;
+  border:1.5px solid rgba(138,108,54,.45);background:rgba(255,252,244,.5)}
+#undoBtn:active{background:rgba(201,161,94,.35)}
+
+#pickActions{display:grid;grid-template-columns:1fr 1fr;gap:clamp(14px,2.2vw,34px);padding-top:clamp(6px,1.4vh,16px);width:min(100%,980px);margin:0 auto}
+#pickActions .btn{min-height:clamp(112px,17vh,168px)}
+
+.heart-fly{position:fixed;font-size:52px;pointer-events:none;z-index:60;animation:heartFly 1s ease-out forwards}
+@keyframes heartFly{0%{opacity:1;transform:translate(-50%,-50%) scale(.4)}100%{opacity:0;transform:translate(-50%,-190px) scale(1.5)}}
+
+/* ── 屏 2 调色 ──────────────────────────────────────── */
+#s-color{gap:clamp(8px,1.4vh,16px)}
+.head{text-align:center}
+.head h2{font-size:clamp(21px,2.5vw,32px);font-weight:600;letter-spacing:.06em}
+.head p{font-size:clamp(13px,1.5vw,18px);color:var(--chalk-dim);margin-top:4px}
+#colorBody{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(14px,2.4vw,36px);align-items:center;min-height:0}
+#previewFrame{
+  padding:clamp(8px,1.2vh,14px);border-radius:9px;
+  background:linear-gradient(150deg,#6A5540,#40342A 60%);
+  box-shadow:0 22px 50px -18px rgba(0,0,0,.8), 0 0 0 1px rgba(201,161,94,.28) inset;
+}
+#previewFrame canvas{display:block;width:100%;height:auto;border-radius:2px;background:var(--linen)}
+#swatches{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(9px,1.4vw,18px)}
+.swatch{
+  border-radius:16px;overflow:hidden;position:relative;
+  box-shadow:0 7px 0 -2px rgba(0,0,0,.4), 0 12px 22px -10px rgba(0,0,0,.6);
+  transition:transform .16s cubic-bezier(.3,1.4,.4,1), box-shadow .16s;
+  min-height:clamp(74px,11vh,116px);
+  display:flex;flex-direction:column;justify-content:flex-end;
+  border:3px solid transparent;
+}
+.swatch:active{transform:scale(.96)}
+.swatch .band{height:100%;position:absolute;inset:0}
+.swatch .nm{position:relative;z-index:2;padding:5px 8px;font-size:clamp(13px,1.4vw,18px);font-weight:600;color:#fff;
+  text-shadow:0 1px 3px rgba(0,0,0,.65);letter-spacing:.06em}
+.swatch[aria-pressed="true"]{border-color:var(--brass);transform:scale(1.04);box-shadow:0 0 0 5px rgba(201,161,94,.3),0 10px 20px -8px #000}
+.swatch[aria-pressed="true"]::after{content:"✓";position:absolute;top:6px;right:9px;z-index:3;font-size:clamp(15px,1.7vw,22px);
+  color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7);font-weight:700}
+#colorFoot{display:grid;grid-template-columns:auto 1fr;gap:clamp(12px,2vw,28px);padding-top:clamp(6px,1.2vh,14px)}
+#colorFoot .btn{min-height:clamp(100px,15vh,144px)}
+
+/* ── 屏 3 生成中 ────────────────────────────────────── */
+#s-making{align-items:center;justify-content:center;gap:clamp(16px,3vh,36px);text-align:center}
+#loomWrap{position:relative;width:min(56vh,420px);aspect-ratio:1;border-radius:6px;overflow:hidden;
+  background:var(--linen);box-shadow:0 24px 60px -20px rgba(0,0,0,.8)}
+#loomWrap canvas{display:block;width:100%;height:100%}
+#makingText{font-size:clamp(20px,2.4vw,30px);font-weight:600;letter-spacing:.06em}
+#makingSub{font-size:clamp(14px,1.6vw,19px);color:var(--chalk-dim);letter-spacing:.04em}
+#dripBar{width:min(70vw,560px);height:9px;border-radius:99px;background:#413931;overflow:hidden}
+#dripFill{height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,var(--brass),#E9D3A0);transition:width .5s ease}
+#makingFail{display:none;max-width:62ch;text-align:left;font-size:13.5px;line-height:1.8;color:#E8A08A;
+  background:#241F1B;border:1px solid rgba(224,138,124,.4);border-radius:12px;padding:14px 16px;white-space:pre-wrap}
+#makingFail.on{display:block}
+#retryBtn{display:none;min-width:min(58vw,360px)}
+#retryBtn.on{display:flex}
+
+/* ── 屏 4 作品 ──────────────────────────────────────── */
+#s-done{gap:clamp(8px,1.4vh,16px)}
+#doneTitle{text-align:center}
+#doneTitle h2{font-size:clamp(24px,3vw,40px);font-weight:600;letter-spacing:.08em}
+#doneTitle p{font-size:clamp(13px,1.5vw,18px);color:var(--chalk-dim);margin-top:2px}
+#frameArea{flex:1;display:flex;align-items:center;justify-content:center;min-height:0}
+#frame{
+  padding:clamp(10px,1.5vh,20px);border-radius:10px;max-height:100%;
+  background:linear-gradient(150deg,#7A6248,#42362B 62%);
+  box-shadow:0 34px 70px -22px rgba(0,0,0,.85), 0 0 0 1px rgba(201,161,94,.32) inset, 0 2px 0 rgba(255,225,180,.18) inset;
+  display:flex;align-items:center;justify-content:center;
+}
+#frame canvas{display:block;max-width:100%;max-height:100%;border-radius:2px;background:var(--linen);
+  box-shadow:0 3px 14px rgba(0,0,0,.45)}
+#doneActions{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(12px,2vw,26px);padding-top:clamp(4px,1vh,12px)}
+#doneActions .btn{min-height:clamp(100px,15vh,132px)}
+
+/* ── 老师设置 ───────────────────────────────────────── */
+#gear{position:fixed;top:calc(8px + var(--safe-t));left:calc(10px + var(--safe-l));z-index:70;
+  width:46px;height:46px;border-radius:50%;background:rgba(76,66,57,.62);color:var(--chalk-dim);
+  font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;
+  border:1px solid rgba(201,161,94,.2)}
+#gear:active{background:rgba(76,66,57,.9)}
+#panel{position:fixed;inset:0;z-index:90;display:none;background:rgba(24,20,17,.95);overflow-y:auto;-webkit-overflow-scrolling:touch}
+#panel.on{display:block}
+#panelInner{max-width:760px;margin:0 auto;padding:calc(22px + var(--safe-t)) 24px calc(40px + var(--safe-b))}
+#panelInner h1{font-size:26px;letter-spacing:.1em;margin-bottom:4px}
+#panelInner h1 small{display:block;font-size:13px;color:var(--chalk-dim);letter-spacing:.04em;font-weight:400;margin-top:6px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:16px 0;border-bottom:1px solid rgba(201,161,94,.16)}
+.row .lbl{font-size:17px;font-weight:600}
+.row .lbl em{display:block;font-size:13px;color:var(--chalk-dim);font-weight:400;font-style:normal;margin-top:3px;max-width:44ch;line-height:1.5}
+.row input[type=text]{background:#1E1A17;border:1px solid rgba(201,161,94,.3);color:var(--chalk);
+  border-radius:10px;padding:11px 13px;font-size:16px;width:150px;text-align:center}
+.row input[type=password]{background:#1E1A17;border:1px solid rgba(201,161,94,.3);color:var(--chalk);
+  border-radius:10px;padding:11px 13px;font-size:15px}
+.row select{background:#1E1A17;border:1px solid rgba(201,161,94,.3);color:var(--chalk);
+  border-radius:10px;padding:10px 12px;font-size:15px}
+#sdBox{display:none}
+#sdBox.on{display:block}
+#rowStrength{display:none}
+#rowStrength.on{display:flex}
+#rowKey.off{display:none}
+#sdBox .row input[type=text],#sdBox .row input[type=password]{width:min(300px,38vw);text-align:left}
+#setModel{width:min(340px,42vw)}
+#testAI{min-height:58px;padding:0 20px;font-size:15px;flex:none}
+#aiStatus{margin-top:8px;padding:12px 14px;border-radius:10px;font-size:13.5px;
+  line-height:1.7;white-space:pre-wrap;background:#1E1A17;border:1px solid rgba(201,161,94,.18)}
+#aiStatus.good{border-color:rgba(140,196,122,.5);color:#B4D6A6}
+#aiStatus.bad{border-color:rgba(224,138,124,.5);color:#E8A08A}
+#aiStatus.idle{border-color:rgba(201,161,94,.18);color:var(--chalk-dim)}
+.row input[type=number]{background:#1E1A17;border:1px solid rgba(201,161,94,.3);color:var(--chalk);
+  border-radius:10px;padding:11px 13px;font-size:16px;width:80px;text-align:center}
+.sw{width:76px;height:42px;border-radius:99px;background:#4A423A;position:relative;transition:background .2s;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:36px;height:36px;border-radius:50%;background:#B6A88E;transition:transform .2s}
+.sw[aria-checked="true"]{background:var(--yes)}
+.sw[aria-checked="true"]::after{transform:translateX(34px);background:#fff}
+#setMode,#setRole,#setSize,#setStyle{display:flex;gap:7px;flex:none}
+#setProvider{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end;max-width:min(560px,56vw)}
+#keyHelp{margin-top:16px;border:1px solid rgba(201,161,94,.22);border-radius:12px;background:#1E1A17}
+#keyHelp>summary{padding:14px 16px;cursor:pointer;font-size:15px;font-weight:600;color:var(--brass);list-style:none}
+#keyHelp>summary::-webkit-details-marker{display:none}
+#keyHelp>summary::before{content:"▸ ";display:inline-block;transition:transform .15s}
+#keyHelp[open]>summary::before{transform:rotate(90deg)}
+#keyHelp .kb{padding:2px 18px 18px;font-size:13.5px;line-height:1.85;color:var(--chalk-dim)}
+#keyHelp .kb p{margin:12px 0 4px}
+#keyHelp .kb p:first-child{margin-top:4px}
+#keyHelp .kb b{color:var(--chalk)}
+#keyHelp .kb ol{margin:6px 0 6px 20px}
+#keyHelp .kb li{margin:3px 0}
+#keyHelp .kb code{background:#12100E;padding:1px 6px;border-radius:5px;color:var(--brass);font-size:12.5px}
+#setProvider .modeBtn[aria-pressed="true"],#setRole .modeBtn[aria-pressed="true"],#setSize .modeBtn[aria-pressed="true"]{background:var(--brass);border-color:var(--brass);color:#241B08}
+.modeBtn{padding:11px 15px;border-radius:10px;background:#1E1A17;
+  border:2px solid rgba(201,161,94,.25);color:var(--chalk-dim);
+  font-size:15px;font-weight:600;letter-spacing:.04em;transition:all .16s}
+.modeBtn[aria-pressed="true"]{background:var(--brass);border-color:var(--brass);color:#241B08}
+.btnRow{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.btn.sm{min-height:56px;padding:0 18px;font-size:15px}
+#photoGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:10px;margin-top:14px}
+.phItem{position:relative;background:#1E1A17;border:2px solid rgba(201,161,94,.2);border-radius:12px;
+  padding:8px 6px 5px;text-align:center;overflow:hidden}
+.phItem .phArt{width:100%;aspect-ratio:1;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:7px;background:#120F0D}
+.phItem .phArt svg{width:100%;height:100%}
+.phItem span{display:block;font-size:12px;color:var(--chalk-dim);margin-top:4px}
+.phItem .badge{position:absolute;top:5px;font-size:10px;font-style:normal;padding:1px 5px;border-radius:5px;line-height:1.5;white-space:nowrap}
+.phItem .badge.ph{right:5px;background:var(--brass);color:#241B08}
+.phItem .badge.mk{left:5px;background:#B0574E;color:#fff}
+.phItem.mk{border-color:rgba(176,87,78,.75)}
+#genSheet{position:fixed;inset:0;z-index:94;display:none;background:rgba(24,20,17,.94);backdrop-filter:blur(6px);overflow-y:auto}
+#genSheet.on{display:block}
+#genSheetInner{max-width:640px;margin:0 auto;padding:calc(26px + var(--safe-t)) 22px calc(26px + var(--safe-b));
+  display:flex;flex-direction:column;gap:14px}
+#genSheetInner h3{font-size:24px;letter-spacing:.06em}
+.genDesc{font-size:13.5px;line-height:1.8;color:var(--chalk-dim)}
+#genScope{display:flex;gap:7px;flex-wrap:wrap}
+#genScope b{color:inherit;font-weight:700}
+#genProg{display:flex;flex-direction:column;gap:8px}
+#genBar{height:10px;border-radius:99px;background:#413931;overflow:hidden}
+#genBar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--brass),#E9D3A0);transition:width .3s}
+#genText{font-size:14px;color:var(--chalk-dim)}
+.genWarn{font-size:12.5px;line-height:1.7;color:var(--chalk-dim);opacity:.85}
+#genSheetInner .btn{min-height:72px}
+#tileSheet{position:fixed;inset:0;z-index:95;display:none;background:rgba(24,20,17,.93);backdrop-filter:blur(6px)}
+#tileSheet.on{display:flex;align-items:center;justify-content:center}
+#tileSheetInner{width:min(92vw,420px);display:flex;flex-direction:column;gap:12px;align-items:stretch;
+  padding:22px;border-radius:16px;background:#241F1B;border:1px solid rgba(201,161,94,.25)}
+#tsArt{width:100%;aspect-ratio:1;max-height:34vh;border-radius:10px;background:#F4EFE3;
+  display:flex;align-items:center;justify-content:center;overflow:hidden}
+#tsArt svg,#tsArt img{width:100%;height:100%;object-fit:contain}
+#tsArt img{object-fit:cover}
+#tsName{text-align:center;font-size:26px;font-weight:600;letter-spacing:.08em}
+#tileSheetInner .btn{min-height:76px}
+#poolGrid{margin-top:12px}
+.poolHead{font-size:13px;color:var(--brass);letter-spacing:.1em;margin:16px 0 9px;
+  padding-bottom:6px;border-bottom:1px solid rgba(201,161,94,.2)}
+.poolRow{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:9px}
+.poolItem{background:#1E1A17;border:2px solid transparent;border-radius:12px;padding:8px 4px 5px;text-align:center}
+.poolItem svg{width:100%;height:56px;display:block}
+.poolItem span{display:block;font-size:12px;color:var(--chalk-dim);margin-top:3px}
+.poolItem.lock{border-color:var(--brass);background:#2A231C}
+.poolItem.lock span{color:var(--brass)}
+.note{font-size:13.5px;line-height:1.75;color:var(--chalk-dim);margin-top:12px}
+.note b{color:var(--chalk)}
+.closeRow{display:flex;gap:14px;margin-top:26px}
+.closeRow .btn{flex:1;min-height:84px}
+
+/* ── 保存层 ─────────────────────────────────────────── */
+#saveOverlay{position:fixed;inset:0;z-index:85;display:none;background:rgba(24,20,17,.96);overflow:auto}
+#saveOverlay.on{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:calc(24px + var(--safe-t)) 20px calc(24px + var(--safe-b))}
+#saveHint{font-size:clamp(17px,2vw,23px);font-weight:600;text-align:center;line-height:1.6}
+#saveHint small{display:block;font-weight:400;font-size:13.5px;color:var(--chalk-dim);margin-top:6px;max-width:62ch}
+#saveVariants{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;width:min(94vw,1080px)}
+.sv{display:flex;flex-direction:column;gap:9px;align-items:stretch;min-width:0}
+.sv img{width:100%;height:auto;max-height:38vh;object-fit:contain;border-radius:5px;
+  background:#1a1714;box-shadow:0 18px 44px -16px rgba(0,0,0,.85)}
+.svMeta{display:flex;flex-direction:column;gap:2px;min-height:44px}
+.svMeta b{font-size:14.5px}
+.svMeta span{font-size:12.5px;color:var(--chalk-dim)}
+.svDl{min-height:64px;font-size:15px}
+.svNote{grid-column:1/-1;text-align:center;color:var(--chalk-dim);font-size:15px;padding:26px}
+#saveOverlay .btn{min-height:88px}
+#creditBox{width:min(94vw,1080px);background:#241F1B;border:1px solid rgba(201,161,94,.22);
+  border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+#creditBox .cLbl{font-size:12.5px;color:#A3957F;letter-spacing:.04em}
+#creditTxt{font-size:15px;line-height:1.7;color:#EFE7D8;word-break:break-all}
+#copyCredit{min-height:60px;font-size:15px;align-self:flex-start;padding:0 20px}
+#saveOverlay>#saveClose{width:min(92vw,420px)}
+@media (max-aspect-ratio:1/1){ #saveVariants{grid-template-columns:1fr;width:min(92vw,460px)}
+  .sv img{max-height:26vh} }
+
+#albumOverlay{position:fixed;inset:0;z-index:86;display:none;background:rgba(24,20,17,.96);overflow:auto}
+#albumOverlay.on{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
+  padding:calc(24px + var(--safe-t)) 20px calc(24px + var(--safe-b))}
+#albumOverlay img{max-width:min(92vw,760px);max-height:64vh;border-radius:4px;box-shadow:0 24px 60px -18px rgba(0,0,0,.85)}
+#albumOverlay .btn{min-height:92px;width:min(92vw,420px)}
+#toast{position:fixed;left:50%;bottom:calc(26px + var(--safe-b));transform:translateX(-50%) translateY(20px);
+  z-index:99;background:#3A322B;color:var(--chalk);padding:14px 26px;border-radius:99px;font-size:16px;
+  box-shadow:0 14px 30px -10px rgba(0,0,0,.8);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;
+  border:1px solid rgba(201,161,94,.25)}
+#toast.on{opacity:1;transform:translateX(-50%)}
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
+}
+/* 竖屏 / 窄屏 */
+@media (max-aspect-ratio:1/1){
+  #colorBody{grid-template-columns:1fr;align-content:center}
+  #previewFrame{max-width:66vw;margin:0 auto}
+  #doneActions{grid-template-columns:1fr 1fr}
+  #doneActions .btn:last-child{grid-column:1/-1}
+  #pickActions .btn{min-height:clamp(96px,13vh,140px)}
+}
+</style>
+</head>
+<body>
+<div id="studio"></div>
+
+<div id="app">
+
+  <!-- 屏 0：开始 ───────────────────────────────────── -->
+  <section class="screen on" id="s-welcome">
+    <div class="wordmark">画布之外<span class="dot">。</span></div>
+    <div class="tagline">点一点，做一幅你自己的画</div>
+    <div id="demoWrap"><canvas id="demoCanvas"></canvas></div>
+    <button class="btn btn-brass" id="startBtn" style="min-width:min(60vw,420px)">
+      <span class="glyph">▶</span> 开始
+    </button>
+  </section>
+
+  <!-- 屏 1：选元素 ─────────────────────────────────── -->
+  <section class="screen" id="s-pick">
+    <div class="topbar" id="pips"></div>
+    <div id="pickMain">
+      <div id="card" class="canvas-mat">
+        <div id="cardArt" aria-hidden="true"></div>
+        <div id="cardName">山</div>
+        <div id="cardHint">这是你喜欢的吗？<button id="speakBtn" aria-label="再听一次">🔈</button><button id="undoBtn" aria-label="回到上一张">↩ 上一张</button></div>
+      </div>
+    </div>
+    <div id="pickActions">
+      <button class="btn btn-no" id="noBtn"><span class="glyph">✕</span> 不喜欢</button>
+      <button class="btn btn-yes" id="yesBtn"><span class="glyph">♥</span> 喜欢</button>
+    </div>
+  </section>
+
+  <!-- 屏 2：挑颜色 ─────────────────────────────────── -->
+  <section class="screen" id="s-color">
+    <div class="head">
+      <h2>选一个颜色</h2>
+      <p>点一下，整幅画就变了</p>
+    </div>
+    <div id="colorBody">
+      <div id="previewFrame"><canvas id="previewCanvas"></canvas></div>
+      <div id="swatches"></div>
+    </div>
+    <div id="colorFoot">
+      <button class="btn btn-quiet" id="backBtn" style="min-width:clamp(120px,16vw,200px)"><span class="glyph">↩</span> 上一步</button>
+      <button class="btn btn-go" id="makeBtn"><span class="glyph">✦</span> 就是它了</button>
+    </div>
+  </section>
+
+  <!-- 屏 3：作画中 ─────────────────────────────────── -->
+  <section class="screen" id="s-making">
+    <div id="loomWrap"><canvas id="loomCanvas" width="600" height="600"></canvas></div>
+    <div id="makingText">正在给你的画上色…</div>
+    <div id="makingSub">AI 只画背景，你的选择留在最上面</div>
+    <div id="dripBar"><div id="dripFill"></div></div>
+    <div id="makingFail"></div>
+    <button class="btn btn-brass" id="retryBtn">再试一次</button>
+  </section>
+
+  <!-- 屏 4：作品 ───────────────────────────────────── -->
+  <section class="screen" id="s-done">
+    <div id="doneTitle">
+      <h2 id="doneHeading">这是你的作品</h2>
+      <p id="doneSub"></p>
+    </div>
+    <div id="frameArea"><div id="frame"><canvas id="artCanvas"></canvas></div></div>
+    <div id="doneActions">
+      <button class="btn btn-brass" id="albumBtn"><span class="glyph">↓</span> 存到相册</button>
+      <button class="btn btn-quiet" id="saveBtn"><span class="glyph">⛶</span> 三种尺寸</button>
+      <button class="btn btn-go" id="againBtn"><span class="glyph">＋</span> 再做一幅</button>
+    </div>
+  </section>
+
+</div>
+
+<button id="gear" aria-label="老师设置">⚙</button>
+
+<!-- 保存层 -->
+<div id="saveOverlay">
+  <div id="saveHint">三种尺寸，对应不同的文创品类
+    <small>点「保存这一张」存到「文件」，或长按图片存到照片。署名条在底部——如果要印到杯子上不想带它，裁掉最下面 7% 就行。</small>
+    <small id="saveNote2"></small>
+  </div>
+  <div id="saveVariants"></div>
+  <div id="creditBox">
+    <div class="cLbl">作品信息 —— 建议写在商品卡／义卖标牌上</div>
+    <div id="creditTxt"></div>
+    <button class="btn btn-quiet" id="copyCredit">复制这句话</button>
+  </div>
+  <button class="btn btn-quiet" id="saveClose">回到作品</button>
+</div>
+
+<!-- 老师设置 -->
+<div id="panel">
+  <div id="panelInner">
+    <h1>老师设置<small>学员看不到这一页。改完直接关掉即可，设置会自动记住。</small></h1>
+
+    <div class="row">
+      <div class="lbl">每个学员选几个元素<em>方案默认 10 个。注意力较短的学员可调到 6 个。</em></div>
+      <input type="number" id="setCount" min="4" max="16" step="1">
+    </div>
+    <div class="row">
+      <div class="lbl">语音播报<em>每一张元素卡出现时会读出名字，帮不识字或阅读困难的学员理解。</em></div>
+      <div class="sw" id="setVoice" role="switch" aria-checked="true" tabindex="0"></div>
+    </div>
+    <div class="row">
+      <div class="lbl">使用 AI 出图<em><b>关掉就完全不用 AI</b>，输出的是本地构图（元素是程序摆上去的，会明显有拼贴感），只在断网应急时用——正式给学员做作品请保持打开。关掉时署名条会写「未联网 · 由本地程序生成」，不会冒充 AI 作品。</em></div>
+      <div class="sw" id="setAI" role="switch" aria-checked="true" tabindex="0"></div>
+    </div>
+
+    <div id="sdBox">
+      <div class="row">
+        <div class="lbl">出图服务<em id="sdProvHint"></em></div>
+        <div id="setProvider" role="group" aria-label="出图服务">
+          <button class="modeBtn" type="button" data-p="siliconflow">硅基流动</button>
+          <button class="modeBtn" type="button" data-p="modelscope">魔搭</button>
+          <button class="modeBtn" type="button" data-p="a1111">本地 SD</button>
+          <button class="modeBtn" type="button" data-p="openai">通用接口</button>
+          <button class="modeBtn" type="button" data-p="url">图片直链</button>
+        </div>
+      </div>
+      <div class="row">
+        <div class="lbl">服务地址<em id="sdBaseHint">本地 SD 例：http://192.168.1.20:7860</em></div>
+        <input type="text" id="setBase" placeholder="http://192.168.1.20:7860">
+      </div>
+      <div class="row" id="rowKey">
+        <div class="lbl">API Key<em>只有用云接口才需要。会存在这台设备的浏览器里——别用主账号的 key。</em></div>
+        <input type="password" id="setKey" placeholder="可留空">
+      </div>
+      <div class="row">
+        <div class="lbl">模型<em>本地 SD 留空就用它当前加载的模型；云接口按对方文档填。</em></div>
+        <input type="text" id="setModel" placeholder="可留空" list="modelList" autocomplete="off">
+        <datalist id="modelList"></datalist>
+      </div>
+      <div class="row">
+        <div class="lbl">成图方式<em><b>两档都是联网让模型出图，没有本地退路。</b><br>「整幅 AI 生成」：学员挑的元素按天空→中景→地面→水面的顺序写成一整段场景描述，交给模型画成一张画——元素是被画进去的，不是贴上去的，所以不会有拼贴感。缺点是模型不保证每个元素都画出来，元素越多越容易漏或合并。<br>「整幅融合」：拿学员的构图当底、让模型照着重画一遍，排布更忠实，但拼贴感的残留会多一点。<br>连不上时程序会<b>直接报错并停下</b>，不会偷偷用本地拼贴顶上——那样你会分不清是「模型没接上」还是「模型就出成这样」。<br>署名条会如实写明 AI 参与的方式（红线 2）。</em></div>
+        <div id="setBg" role="group" aria-label="成图方式">
+          <button class="modeBtn" type="button" data-b="scene">整幅 AI 生成</button>
+          <button class="modeBtn" type="button" data-b="full">整幅融合</button>
+        </div>
+      </div>
+      <div class="row" id="rowStrength">
+        <div class="lbl">重绘幅度<em>0.35 保守（贴近学员构图）～ 0.65 放开（更像 SD 自己的画）。建议 0.45–0.55。</em></div>
+        <input type="number" id="setStrength" min="0.2" max="0.85" step="0.05">
+      </div>
+      <div class="row">
+        <div class="lbl">采样步数 / 生成尺寸<em>显卡弱就把尺寸调小、步数调低。整幅融合时学员的构图会被缩到这个尺寸再交给 SD。</em></div>
+        <div style="display:flex;gap:10px;align-items:center;flex:none">
+          <input type="number" id="setSteps" min="6" max="80" step="1">
+          <div id="setSize" role="group" aria-label="生成尺寸" style="display:flex;gap:6px">
+            <button class="modeBtn" type="button" data-s="0">快</button>
+            <button class="modeBtn" type="button" data-s="1">中</button>
+            <button class="modeBtn" type="button" data-s="2">慢</button>
+          </div>
+        </div>
+      </div>
+      <div class="row">
+        <div class="lbl">额外参数（JSON，可留空）<em>有的服务需要额外字段（关水印、指定风格等）。填一个 JSON 对象，会被合并进请求体。不确定就留空。</em></div>
+        <input type="text" id="setExtra" placeholder='例：{"watermark":false}'>
+      </div>
+      <div class="row">
+        <div class="lbl">连不上的时候<em>本地 SD 最常见的原因是没有加 <b>--api --cors-allow-origins=*</b>；云服务最常见的原因是 Key 不对或额度用完。点右边按钮，失败时会把服务端原话显示在下面。</em></div>
+        <button class="btn btn-quiet" id="testAI">测试连接</button>
+      </div>
+      <div id="aiStatus" class="note"></div>
+
+      <details id="keyHelp">
+        <summary>怎么申请 Key（点开看步骤）</summary>
+        <div class="kb">
+          <p><b>魔搭 ModelScope —— 每天 2000 次免费，建议先用这个</b></p>
+          <p>顺序很重要：<b>注册 → 绑定阿里云账号 → 阿里云实名认证 → 复制访问令牌</b>。
+             光注册不绑定、不实名，调用会直接报 <code>401 please bind your alibaba cloud account</code>，
+             那不是 Key 填错了，是缺这一步。</p>
+          <ol>
+            <li>打开 <b>modelscope.cn</b>，用手机号（或 GitHub）注册并登录</li>
+            <li>点右上角头像 → 下拉菜单里的 <b>「绑定阿里云」</b>（Bind Alibabacloud），按提示绑一个阿里云账号</li>
+            <li>到阿里云那边完成 <b>实名认证</b>（个人认证即可，免费额度要求实名）</li>
+            <li>回到魔搭，进入 <b>modelscope.cn/my/myaccesstoken</b>（头像 →「访问令牌」），
+                点「新建令牌」或直接用 default 那条，复制那串字符</li>
+            <li>回到本程序：出图服务选「魔搭（免费）」，令牌粘进「API Key」，模型选
+                <code>black-forest-labs/FLUX.1-schnell</code>（快）或 <code>Qwen/Qwen-Image</code></li>
+            <li>点「测试连接」。成功会显示绿色；失败它会把服务端原话给你，照着改。</li>
+          </ol>
+          <p>额度：每天约 <b>2000 次</b>，每天 0 点（北京时间）刷新，用完要等第二天。
+             想看还剩多少：登录魔搭 → 右上角用户名 →「API 使用情况」。</p>
+          <p><b>硅基流动 SiliconFlow —— 注册送额度，之后按量计费</b></p>
+          <ol>
+            <li>打开 <b>cloud.siliconflow.cn</b> 注册</li>
+            <li>左侧菜单「API 密钥」→「新建 API 密钥」，复制</li>
+            <li>回到这里：出图服务选「硅基流动」，粘 Key，模型填 <code>Qwen/Qwen-Image</code>；想要快就填 <code>black-forest-labs/FLUX.1-schnell</code></li>
+          </ol>
+          <p><b>Key 的安全，请务必看这一段</b></p>
+          <p>Key 存在这台 iPad 的浏览器里。谁拿到这台设备、或者拿到这个 HTML 文件，就可能看到它——所以不要用你的主账号 Key，也不要用额度上限很高的 Key。慧灵如果长期用，建议用机构账号申请，并且每隔一段时间换一次。要更稳就用本地自建的 SD，那种方式根本不需要 Key。</p>
+          <p><b>不想花钱就不用管这些</b></p>
+          <p>把「让 SD 参与」关掉，这个程序照样完整可用——背景改由本地程序生成，效果是同一个风格的，只是少一点 SD 的笔触。不会花任何额度，也不需要联网。</p>
+        </div>
+      </details>
+    </div>
+
+    <div class="row">
+      <div class="lbl">画面风格<em>「童真」是默认：元素更大、颜色更亮、每个都有一圈白描边，像儿童绘本——学员看得清，拿去做文创也讨喜。「梦幻」是之前的水彩质感。「素净」最扁平最少细节。这一项对本地生成和 SD 生成同时生效。</em></div>
+      <div id="setStyle" role="group" aria-label="画面风格">
+        <button class="modeBtn" type="button" data-y="child">童真</button>
+        <button class="modeBtn" type="button" data-y="dream">梦幻</button>
+        <button class="modeBtn" type="button" data-y="plain">素净</button>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="lbl">构图方式<em>默认「梦幻」：元素沿一条流动的曲线漂开，大小悬殊、各自歪着、有的半透明化进颜色里——不再是排队摆好的风景，但仍保留完整形状，学员找得到自己选的东西。「抽象」更散，辨认度更低，适合当纯画面看。「写实」是原来的风景式排布。</em></div>
+      <div id="setMode" role="group" aria-label="构图方式">
+        <button class="modeBtn" type="button" data-m="real">写实</button>
+        <button class="modeBtn" type="button" data-m="dream">梦幻</button>
+        <button class="modeBtn" type="button" data-m="abstract">抽象</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="lbl">作品计数<em>「这是你的第 N 件作品」里的 N。换一位学员时请归零。</em></div>
+      <div style="display:flex;align-items:center;gap:12px">
+        <input type="number" id="setCount2" min="1" max="9999" step="1">
+        <button class="btn btn-quiet" id="resetCount" style="min-height:52px;padding:0 18px;font-size:15px">归零</button>
+      </div>
+    </div>
+
+    <div class="row" style="border-bottom:0;display:block">
+      <div class="lbl">元素图片<em>「用 SD 生成元素图」是 SD 在这个程序里的主要用途：把每个元素的词条单独喂给 SD，生成一张真正的「山」「水」「太阳」，再抠掉白底替掉我的手绘插图——学员认不出风格化插图，这一步才是真正解决那个问题的。下面是每个元素现在用的图。学员看不懂某一个，就点开它标记出来——标出来的正好就是需要换照片的那几个。换图最有效的是用真实照片：慧灵农场自己的果树、菜地、画室随手拍下来就能用，学员最认这个，而且完全不涉及版权。照片会自动裁成方形并压缩。</em></div>
+      <div class="btnRow">
+        <button class="btn btn-brass sm" id="genElems">用 SD 生成元素图</button>
+        <button class="btn btn-quiet sm" id="bulkPhoto">批量换照片</button>
+        <button class="btn btn-quiet sm" id="importPack">导入素材包</button>
+        <button class="btn btn-quiet sm" id="exportPackBtn">导出素材包</button>
+        <button class="btn btn-quiet sm" id="showMarked" aria-pressed="false">只看标记的</button>
+        <button class="btn btn-quiet sm" id="clearMarks">清空标记</button>
+      </div>
+      <div id="photoStat" class="note"></div>
+      <div id="photoGrid"></div>
+      <input type="file" id="filePhotos" accept="image/*" multiple hidden>
+      <input type="file" id="fileOne" accept="image/*" hidden>
+      <input type="file" id="filePack" accept=".json,application/json" hidden>
+    </div>
+
+    <div class="row" style="border-bottom:0;display:block">
+      <div class="lbl">元素库总览<em>共 <span id="poolN1">62</span> 个，按远近分层列在下面。点一下可以「锁定」某个元素——锁定的元素每次都会出现在牌堆里，适合配合当天的课程主题（最多锁 6 个）。</em></div>
+      <div id="poolGrid"></div>
+    </div>
+
+    <div class="note">
+      <b>关于署名与版权（方案红线 1、2）：</b>
+      默认的「只画背景」守住红线 1——SD 生成的只是背景层，学员挑选的元素与颜色绘制在它之上，永远不会被覆盖或重绘。
+      如果你把「AI 参与方式」改成「整幅融合」，SD 会用 img2img 重画每一处像素，这时候学员的元素不再原样保留，
+      署名条会自动改成「整幅由 AI 重绘」——这是如实标注，不是免责声明。两种方式的成品可以各做几幅放在一起比对，
+      让慧灵和老师自己判断哪一种更合适。
+    </div>
+    <div class="note">
+      <b>文创三种尺寸怎么用：</b>
+      作品屏点「保存」会一次给出三张——
+      <b>方形 2000×2000</b>（贴纸、杯垫、方巾、手机壳、抱枕）、
+      <b>竖版 1800×2400</b>（帆布袋、明信片、T恤、挂画）、
+      <b>横版 2400×1800</b>（杯子环绕、鼠标垫、横幅）。
+      三种比例不是裁出来的，是各自重新构图一遍——所以边上的东西不会被切掉。
+      按 300dpi 算，竖版约 15×20 厘米、横版约 20×15 厘米，够一般文创打样。
+      署名条在最底下 7%，印到杯子上不想带它，裁掉那一条即可。
+    </div>
+    <div class="note">
+      <b>关于 SD 服务：</b>
+      这个程序不内置任何第三方 AI 服务，也不会向任何地址发送数据——除非你亲手把地址填进「服务地址」并打开开关。
+      推荐用本地自建的 Stable Diffusion：不需要 API key（把 key 写进这个文件，等于谁拿到文件都能花你的额度）、
+      不限次、不花钱、断开外网也能用。云接口的 key 只会存在这台设备的浏览器里，换设备不会带走。
+    </div>
+    <div class="note">
+      <b>关于元素插图：</b>
+      本程序内嵌的 <span id="poolN2">62</span> 个元素目前是手绘矢量插图，不依赖任何外部图片或网络。若要用慧灵学员的原作替换，把 <code>ELEMENTS</code> 里对应条目的 <code>svg</code> 字段换成你们的素材即可。
+    </div>
+    <div class="note">
+      <b>iPad 使用：</b>
+      建议 Safari 打开后点「分享 → 添加到主屏幕」，会以全屏方式启动，没有地址栏，学员不会误触跳出。横屏时两个按钮最大，最好用。
+    </div>
+
+    <div class="closeRow">
+      <button class="btn btn-brass" id="panelClose">关掉</button>
+    </div>
+  </div>
+</div>
+
+<div id="genSheet">
+  <div id="genSheetInner">
+    <h3>用 SD 生成元素图</h3>
+    <p class="genDesc">SD 会拿每个元素自己的词条单独生成一张「单个物体、纯白底」的画，自动抠掉白底，替换原来的手绘插图。生成的图存在这台设备上，之后断网也能用。风格跟着「画面风格」走，所以整幅画的元素是同一套语言，不会有的像蜡笔有的像照片。</p>
+    <div id="genScope" role="group" aria-label="生成范围">
+      <button class="modeBtn" type="button" data-g="marked">只生成标记的 <b id="genN1">0</b></button>
+      <button class="modeBtn" type="button" data-g="missing">还没换过的 <b id="genN2">0</b></button>
+      <button class="modeBtn" type="button" data-g="all">全部 62 个</button>
+    </div>
+    <div id="genProg"><div id="genBar"><i></i></div><div id="genText">选好范围，点开始</div></div>
+    <div id="genFail" class="note"></div>
+    <div class="btnRow" style="display:grid;grid-template-columns:1fr 1fr">
+      <button class="btn btn-brass" id="genStart">开始生成</button>
+      <button class="btn btn-quiet" id="genStopBtn" disabled>停下</button>
+    </div>
+    <p class="genWarn">先确认「测试连接」是绿的再开始。用魔搭的话这一步是免费的（每天 2000 次）；用硅基流动会按张计费。</p>
+    <button class="btn btn-quiet" id="genClose">关掉</button>
+  </div>
+</div>
+
+<div id="tileSheet">
+  <div id="tileSheetInner">
+    <div id="tsArt"></div>
+    <div id="tsName"></div>
+    <button class="btn btn-brass" id="tsPick">换成我的照片</button>
+    <button class="btn btn-quiet" id="tsReset">还原成手绘</button>
+    <button class="btn btn-quiet" id="tsMark">标记：学员看不懂</button>
+    <button class="btn btn-quiet" id="tsClose">关掉</button>
+  </div>
+</div>
+
+<div id="albumOverlay">
+  <div id="saveHint">长按图片 → 存储到照片
+    <small>这台设备不支持一键存相册，长按上面这张图，选「存储到照片」就行。</small>
+  </div>
+  <img id="albumImg" alt="学员作品">
+  <button class="btn btn-quiet" id="albumClose">知道了</button>
+</div>
+
+<div id="toast"></div>
+
+<script>
+"use strict";
+/* ══════════════════════════════════════════════════════════════
+   画布之外 · 慧灵版
+   A1 方案的可执行原型：学员挑选元素 → 挑颜色 → 生成作品 → 按手印
+   红线 1：AI 只做背景与配色，学员的选择永远绘制在最上层。
+   ══════════════════════════════════════════════════════════════ */
+
+/* ── 六个调色盘 ───────────────────────────────────────────────
+   学员点一下色块，天空、远山、地面、水面同时换色，
+   最后再用一层 soft-light 色彩分级把整幅画统一起来。 */
+const PALETTES = [
+  { id:'dawn', name:'晨曦',
+    sky:['#F9E3B4','#EFC078','#D99A54'],
+    hillFar:'#C09872', hillNear:'#9A7150',
+    ground:['#8A9560','#5A6640'],
+    water:['#93B6BE','#4E7686'],
+    grade:'#E7B667', glow:'#FFF0CE', ink:'#4A3A22' },
+
+  { id:'clear', name:'晴空',
+    sky:['#C3E2F4','#8CC4E4','#5FA5CE'],
+    hillFar:'#A3BACB', hillNear:'#7893AB',
+    ground:['#8CB472','#5E8951'],
+    water:['#8FC9DA','#3F82A0'],
+    grade:'#7FBEDD', glow:'#FFF8E2', ink:'#22405A' },
+
+  { id:'dusk', name:'暮色',
+    sky:['#F3C79E','#E0927E','#B96A80'],
+    hillFar:'#BC90A4', hillNear:'#8E6278',
+    ground:['#8E7274','#5C4650'],
+    water:['#C08FA0','#6E4A68'],
+    grade:'#E0967E', glow:'#FFD8B0', ink:'#4A2C3E' },
+
+  { id:'forest', name:'森林',
+    sky:['#DCEBC6','#B9D3A0','#8FB57E'],
+    hillFar:'#94AD80', hillNear:'#5E7F55',
+    ground:['#6E9E5E','#41693C'],
+    water:['#9FC9B4','#4E8070'],
+    grade:'#9EC47F', glow:'#F4F9E0', ink:'#243A20' },
+
+  { id:'sea', name:'深海',
+    sky:['#C2E8E8','#84C4C6','#4E949E'],
+    hillFar:'#8AADB1', hillNear:'#54808A',
+    ground:['#82AA96','#497062'],
+    water:['#7FC4CE','#25606E'],
+    grade:'#5FB0BE', glow:'#E6FBFB', ink:'#123A44' },
+
+  { id:'night', name:'夜曲',
+    sky:['#313A68','#3E4576','#5A5E92'],
+    hillFar:'#4E5282', hillNear:'#343A62',
+    ground:['#4A5470','#2E3550'],
+    water:['#5A6E9E','#2A3358'],
+    grade:'#6A70AC', glow:'#F5EDC6', ink:'#141834' }
+];
+
+/* ── 元素库 ───────────────────────────────────────────────────
+   layer 决定构图时落在哪一条带上；s 是相对尺寸，w 是横向占位系数。
+   全部为内嵌矢量，不请求网络，可任意放大不糊。            */
+const ELEMENTS = [
+/* ─── 天空 ─────────────────────────────────────────────── */
+{ id:'sun', n:'太阳', en:'a warm low sun', layer:'sky', s:0.95, w:1,
+  svg:`<circle cx="50" cy="50" r="25" fill="#F0C049"/><circle cx="50" cy="50" r="17.5" fill="#F8DD92"/>
+  <g fill="#F0C049"><rect x="47" y="6" width="6" height="13" rx="3"/><rect x="47" y="81" width="6" height="13" rx="3"/>
+  <rect x="6" y="47" width="13" height="6" rx="3"/><rect x="81" y="47" width="13" height="6" rx="3"/>
+  <rect x="18" y="18" width="6" height="13" rx="3" transform="rotate(-45 21 24)"/><rect x="76" y="18" width="6" height="13" rx="3" transform="rotate(45 79 24)"/>
+  <rect x="18" y="69" width="6" height="13" rx="3" transform="rotate(45 21 76)"/><rect x="76" y="69" width="6" height="13" rx="3" transform="rotate(-45 79 76)"/></g>` },
+
+{ id:'moon', n:'月亮', en:'a crescent moon', layer:'sky', s:0.8, w:1,
+  svg:`<path d="M62 8A42 42 0 1 0 62 92 34 34 0 1 1 62 8Z" fill="#F5E7AC"/>
+  <path d="M62 8A42 42 0 1 0 62 92 34 34 0 1 1 62 8Z" fill="none" stroke="#E4D391" stroke-width="1.2"/>
+  <g fill="#F5E7AC"><circle cx="86" cy="24" r="3.4"/><circle cx="92" cy="46" r="2.2"/><circle cx="80" cy="68" r="2.8"/></g>` },
+
+{ id:'cloud', n:'云', en:'soft white clouds', layer:'sky', s:1.15, w:1.35,
+  svg:`<g fill="#FFFFFF"><circle cx="33" cy="55" r="19"/><circle cx="55" cy="43" r="25"/><circle cx="76" cy="56" r="16"/>
+  <rect x="27" y="50" width="50" height="24" rx="12"/></g>
+  <path d="M30 66h46v3a12 12 0 0 1-12 12H42a12 12 0 0 1-12-12z" fill="#DAE2ED"/>` },
+
+{ id:'star', n:'星星', en:'bright stars', layer:'sky', s:0.5, w:1,
+  svg:`<path d="M50 8 60.6 35.4 89.9 37 67.1 55.6 74.7 84 50 68 25.3 84 32.9 55.6 10.1 37 39.4 35.4Z" fill="#F5DA84"/>
+  <path d="M50 8 60.6 35.4 50 50 39.4 35.4Z" fill="#FBEEC0"/>` },
+
+{ id:'rainbow', n:'彩虹', en:'a rainbow arc', layer:'sky', s:1.75, w:1.7,
+  svg:`<g fill="none" stroke-width="9">
+  <path d="M6 88a44 44 0 0 1 88 0" stroke="#D96B5E"/><path d="M15 88a35 35 0 0 1 70 0" stroke="#E8A34B"/>
+  <path d="M24 88a26 26 0 0 1 52 0" stroke="#E8CE5E"/><path d="M33 88a17 17 0 0 1 34 0" stroke="#6FA86E"/>
+  <path d="M42 88a8 8 0 0 1 16 0" stroke="#6FA8C9"/></g>` },
+
+{ id:'birds', n:'飞鸟', en:'birds flying in the distance', layer:'sky', s:0.85, w:1.4,
+  svg:`<g fill="none" stroke="#4C5566" stroke-width="5" stroke-linecap="round">
+  <path d="M6 58q10-15 20 0 10-15 20 0"/><path d="M46 32q7-11 14 0 7-11 14 0"/><path d="M60 66q6-10 12 0 6-10 12 0"/></g>` },
+
+{ id:'kite', n:'风筝', en:'a kite on a string', layer:'sky', s:0.85, w:0.9,
+  svg:`<path d="M50 6 78 38 50 74 22 38Z" fill="#E3847A"/><path d="M50 6 78 38 50 38Z" fill="#D96B5E"/>
+  <path d="M50 6 22 38 50 38Z" fill="#EFA79E"/><path d="M50 6v68M22 38h56" stroke="#7A5E42" stroke-width="2.4" fill="none"/>
+  <path d="M50 74c8 7-6 13 2 20" stroke="#7A5E42" stroke-width="2.2" fill="none"/>
+  <path d="M47 82l-9 3 9 4zM46 92l-9 3 9 4z" fill="#E8B04B"/>` },
+
+{ id:'balloon', n:'气球', en:'a balloon', layer:'sky', s:0.85, w:0.85,
+  svg:`<ellipse cx="50" cy="38" rx="26" ry="30" fill="#D96B5E"/>
+  <ellipse cx="41" cy="27" rx="8" ry="12" fill="#EFA79E" opacity=".85"/>
+  <path d="M50 66l-6 9h12z" fill="#B9534A"/>
+  <path d="M50 75c9 8-7 14 2 22" stroke="#8A8078" stroke-width="2" fill="none"/>` },
+
+/* ─── 中景 ─────────────────────────────────────────────── */
+{ id:'mountain', n:'山', en:'layered mountain ranges', layer:'mid', s:2.0, w:1.8,
+  svg:`<path d="M-8 93 40 20 88 93Z" fill="#A6B4C6"/><path d="M40 20 55 43 40 57 25 43Z" fill="#F4F7FB"/>
+  <path d="M32 93 76 28 120 93Z" fill="#8093AB"/><path d="M76 28 91 51 76 65 61 51Z" fill="#F4F7FB"/>` },
+
+{ id:'pine', n:'松树', en:'tall pine trees', layer:'mid', s:1.75, w:0.85,
+  svg:`<rect x="45" y="70" width="10" height="26" rx="2.5" fill="#7A5B3C"/>
+  <path d="M50 6 74 44 26 44Z" fill="#3F6B3C"/><path d="M50 26 80 66 20 66Z" fill="#4F7F46"/>
+  <path d="M50 48 86 90 14 90Z" fill="#5E9250"/><path d="M50 26 80 66 50 66Z" fill="#456F3E" opacity=".5"/>
+  <path d="M50 48 86 90 50 90Z" fill="#456F3E" opacity=".5"/>` },
+
+{ id:'tree', n:'大树', en:'a round leafy tree', layer:'mid', s:1.5, w:1.05,
+  svg:`<path d="M46 68h9v30h-9z" fill="#8A6A4A"/>
+  <circle cx="50" cy="42" r="26" fill="#5E9250"/><circle cx="29" cy="57" r="18" fill="#6E9E5E"/>
+  <circle cx="71" cy="57" r="18" fill="#4F7F46"/><circle cx="50" cy="33" r="17" fill="#7BAE69"/>
+  <circle cx="36" cy="40" r="10" fill="#8CBB7A" opacity=".8"/>` },
+
+{ id:'bamboo', n:'竹子', en:'bamboo stalks', layer:'mid', s:1.9, w:0.7,
+  svg:`<g fill="#6E9E5E"><rect x="24" y="12" width="10" height="82" rx="5"/><rect x="45" y="4" width="10" height="90" rx="5"/><rect x="66" y="18" width="10" height="76" rx="5"/></g>
+  <g fill="#4F7F46"><rect x="23" y="36" width="12" height="2.6" rx="1.3"/><rect x="23" y="62" width="12" height="2.6" rx="1.3"/>
+  <rect x="44" y="30" width="12" height="2.6" rx="1.3"/><rect x="44" y="58" width="12" height="2.6" rx="1.3"/>
+  <rect x="65" y="42" width="12" height="2.6" rx="1.3"/><rect x="65" y="68" width="12" height="2.6" rx="1.3"/></g>
+  <path d="M34 28q14-12 22-6-11 11-22 6z" fill="#8CBB7A"/><path d="M55 20q2-14 12-16-4 12-12 16z" fill="#8CBB7A"/>
+  <path d="M76 34q14-8 20-2-12 9-20 2z" fill="#7BAE69"/>` },
+
+{ id:'house', n:'房子', en:'a small cottage', layer:'mid', s:1.35, w:1.05,
+  svg:`<path d="M50 10 94 48 6 48Z" fill="#B0574E"/>
+  <rect x="17" y="46" width="66" height="48" fill="#F2E8D4"/>
+  <rect x="17" y="46" width="66" height="4" fill="#DCCFB4"/>
+  <rect x="39" y="62" width="21" height="32" fill="#8A6A4A"/><circle cx="55" cy="79" r="2.2" fill="#F0C049"/>
+  <rect x="23" y="56" width="13" height="13" rx="1.5" fill="#8FB8D6"/><rect x="63" y="56" width="13" height="13" rx="1.5" fill="#8FB8D6"/>
+  <path d="M17 46 50 18 83 46" fill="none" stroke="#8E443D" stroke-width="3"/>` },
+
+{ id:'windmill', n:'风车', en:'an old windmill', layer:'mid', s:1.45, w:1,
+  svg:`<path d="M43 42h14l7 50H36z" fill="#EDE3CB"/><path d="M50 42h7l7 50H50z" fill="#D6C9AC"/>
+  <path d="M43 42h14l2 13H41z" fill="#C9BB9C"/><circle cx="50" cy="38" r="5.5" fill="#8A6A4A"/>
+  <g fill="#F6F9FC" stroke="#BFCAD6" stroke-width="1.6">
+  <path d="M50 36 50 4 61 32Z"/><path d="M52 38 84 38 57 49Z"/><path d="M50 40 50 72 39 44Z"/><path d="M48 38 16 38 43 27Z"/></g>` },
+
+{ id:'bridge', n:'桥', en:'an arched bridge', layer:'mid', s:1.25, w:1.5,
+  svg:`<path d="M4 93h92v-11H4z" fill="#8A6A4A"/><path d="M4 82q46-38 92 0" fill="none" stroke="#A8825C" stroke-width="7"/>
+  <g fill="#A8825C"><rect x="17" y="68" width="5" height="15"/><rect x="33" y="60" width="5" height="23"/>
+  <rect x="49" y="56" width="5" height="27"/><rect x="65" y="60" width="5" height="23"/><rect x="79" y="68" width="5" height="15"/></g>
+  <path d="M4 82h92" stroke="#7A5E42" stroke-width="2" fill="none"/>` },
+
+{ id:'rock', n:'石头', en:'large smooth rocks', layer:'mid', s:0.95, w:1.15,
+  svg:`<path d="M10 86 22 50 48 38 78 48 92 86Z" fill="#A2AEBC"/>
+  <path d="M48 38 78 48 92 86 48 86Z" fill="#7F8D9E"/><path d="M22 50 48 38 53 56Z" fill="#B8C3CE"/>
+  <path d="M10 86h82" stroke="#6E7C8C" stroke-width="2.4"/>` },
+
+{ id:'palm', n:'椰子树', en:'a palm tree', layer:'mid', s:1.85, w:1.05,
+  svg:`<path d="M50 93c-9-33-6-52 2-62l9 1c-7 16-7 36 0 61z" fill="#9A7550"/>
+  <path d="M50 93c-6-24-5-42 2-52v52z" fill="#835F3E"/>
+  <g fill="#4F8A5E"><path d="M52 32q-24-15-42-3 22-5 42 9z"/><path d="M54 32q21-19 42-9-21 1-40 15z"/>
+  <path d="M53 30q-11-25-2-31 9 8 8 31z"/><path d="M52 35q-27 6-33 25 21-15 35-19z"/><path d="M56 35q25 8 29 27-19-17-33-21z"/></g>
+  <g fill="#6E5238"><circle cx="49" cy="35" r="4.2"/><circle cx="57" cy="39" r="3.4"/></g>` },
+
+/* ─── 地面 ─────────────────────────────────────────────── */
+{ id:'flower', n:'小花', en:'small wildflowers', layer:'ground', s:0.8, w:1,
+  svg:`<path d="M50 94V58" stroke="#4F8A5E" stroke-width="4" fill="none"/>
+  <path d="M50 76q-15-2-19-13 15 0 19 13z" fill="#4F8A5E"/>
+  <g fill="#E08AA8"><circle cx="50" cy="28" r="13"/><circle cx="34" cy="42" r="13"/><circle cx="66" cy="42" r="13"/>
+  <circle cx="40" cy="60" r="13"/><circle cx="60" cy="60" r="13"/></g>
+  <circle cx="50" cy="45" r="11" fill="#F0C049"/>` },
+
+{ id:'sunflower', n:'向日葵', en:'sunflowers', layer:'ground', s:1.15, w:0.95,
+  svg:`<path d="M50 96V56" stroke="#4F8A5E" stroke-width="5.5" fill="none"/>
+  <ellipse cx="32" cy="72" rx="15" ry="8" fill="#5E9250" transform="rotate(-22 32 72)"/>
+  <g fill="#F0C049"><ellipse cx="50" cy="16" rx="7" ry="14"/><ellipse cx="65.6" cy="22.4" rx="7" ry="14" transform="rotate(45 65.6 22.4)"/>
+  <ellipse cx="72" cy="38" rx="7" ry="14" transform="rotate(90 72 38)"/><ellipse cx="65.6" cy="53.6" rx="7" ry="14" transform="rotate(135 65.6 53.6)"/>
+  <ellipse cx="50" cy="60" rx="7" ry="14"/><ellipse cx="34.4" cy="53.6" rx="7" ry="14" transform="rotate(45 34.4 53.6)"/>
+  <ellipse cx="28" cy="38" rx="7" ry="14" transform="rotate(90 28 38)"/><ellipse cx="34.4" cy="22.4" rx="7" ry="14" transform="rotate(135 34.4 22.4)"/></g>
+  <circle cx="50" cy="38" r="15" fill="#7A5B3C"/><circle cx="45" cy="34" r="4" fill="#95734C"/>` },
+
+{ id:'grass', n:'草', en:'tufts of grass', layer:'ground', s:0.7, w:1.4,
+  svg:`<g fill="none" stroke="#5E9250" stroke-width="4.5" stroke-linecap="round">
+  <path d="M16 94q-4-25-14-37"/><path d="M31 94q0-31 8-43"/><path d="M47 94q4-27 16-35"/>
+  <path d="M62 94q0-23 10-31"/><path d="M78 94q2-19 13-25"/></g>` },
+
+{ id:'mushroom', n:'蘑菇', en:'little mushrooms', layer:'ground', s:0.65, w:0.9,
+  svg:`<path d="M43 94V68h14v26z" fill="#F2E8D4"/><path d="M10 68q6-42 40-42t40 42z" fill="#D96B5E"/>
+  <path d="M50 26q24 0 30 42H50z" fill="#C55B4F"/>
+  <g fill="#F7F0E4"><circle cx="33" cy="47" r="6"/><circle cx="57" cy="38" r="7"/><circle cx="72" cy="56" r="5"/></g>` },
+
+{ id:'cactus', n:'仙人掌', en:'a cactus', layer:'ground', s:1.0, w:0.95,
+  svg:`<rect x="43" y="12" width="16" height="82" rx="8" fill="#5E9250"/>
+  <rect x="43" y="12" width="8" height="82" rx="4" fill="#6E9E5E"/>
+  <rect x="23" y="40" width="14" height="32" rx="7" fill="#6E9E5E"/><rect x="29" y="58" width="22" height="14" rx="7" fill="#6E9E5E"/>
+  <rect x="64" y="32" width="14" height="36" rx="7" fill="#4F7F46"/><rect x="50" y="54" width="24" height="14" rx="7" fill="#4F7F46"/>
+  <g fill="#3F6B3C" opacity=".45"><circle cx="51" cy="28" r="1.3"/><circle cx="51" cy="46" r="1.3"/><circle cx="51" cy="64" r="1.3"/><circle cx="51" cy="80" r="1.3"/></g>` },
+
+{ id:'bush', n:'灌木', en:'a green bush', layer:'ground', s:0.95, w:1.2,
+  svg:`<circle cx="27" cy="68" r="19" fill="#4F7F46"/><circle cx="73" cy="68" r="19" fill="#4F7F46"/>
+  <circle cx="50" cy="54" r="26" fill="#6E9E5E"/><circle cx="32" cy="60" r="15" fill="#5E9250"/>
+  <circle cx="68" cy="62" r="15" fill="#7FB06E"/>
+  <path d="M7 84h86v2a8 8 0 0 1-8 8H15a8 8 0 0 1-8-8z" fill="#4F7F46"/>` },
+
+{ id:'butterfly', n:'蝴蝶', en:'butterflies', layer:'ground', s:0.6, w:0.85,
+  svg:`<g fill="#E08AA8"><path d="M48 46C34 20 6 18 8 42c2 20 24 28 40 20z"/><path d="M52 46C66 20 94 18 92 42c-2 20-24 28-40 20z"/>
+  <path d="M48 58c-12 2-22 14-14 26 8 12 16 4 16-8z"/><path d="M52 58c12 2 22 14 14 26-8 12-16 4-16-8z"/></g>
+  <g fill="#F5C2D4" opacity=".8"><circle cx="25" cy="38" r="7"/><circle cx="75" cy="38" r="7"/></g>
+  <ellipse cx="50" cy="54" rx="4" ry="26" fill="#4A4038"/>
+  <path d="M47 30q-8-14-15-18M53 30q8-14 15-18" stroke="#4A4038" stroke-width="2.2" fill="none" stroke-linecap="round"/>` },
+
+{ id:'bee', n:'蜜蜂', en:'a little bee', layer:'ground', s:0.5, w:0.8,
+  svg:`<ellipse cx="42" cy="60" rx="22" ry="16" fill="#F0C049"/>
+  <g fill="#4A4038"><rect x="30" y="45" width="7" height="30" rx="3.5"/><rect x="45" y="45" width="7" height="30" rx="3.5"/></g>
+  <ellipse cx="36" cy="38" rx="15" ry="10" fill="#EAF2F8" opacity=".88" transform="rotate(-20 36 38)"/>
+  <ellipse cx="60" cy="38" rx="15" ry="10" fill="#EAF2F8" opacity=".88" transform="rotate(20 60 38)"/>
+  <circle cx="71" cy="58" r="13" fill="#4A4038"/>
+  <path d="M73 46q2-12 8-18M65 46q-6-12-4-20" stroke="#4A4038" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  <circle cx="77" cy="55" r="2.6" fill="#F5EDE0"/>` },
+
+{ id:'rabbit', n:'兔子', en:'a rabbit', layer:'ground', s:0.85, w:0.85,
+  svg:`<ellipse cx="36" cy="26" rx="8.5" ry="21" fill="#F2ECE2" transform="rotate(-12 36 26)"/>
+  <ellipse cx="62" cy="24" rx="8.5" ry="22" fill="#F2ECE2" transform="rotate(10 62 24)"/>
+  <ellipse cx="36" cy="28" rx="4" ry="14" fill="#EFC2C8" transform="rotate(-12 36 28)"/>
+  <ellipse cx="62" cy="26" rx="4" ry="14" fill="#EFC2C8" transform="rotate(10 62 26)"/>
+  <ellipse cx="50" cy="72" rx="24" ry="21" fill="#F2ECE2"/>
+  <circle cx="50" cy="60" r="20" fill="#FAF6F0"/>
+  <circle cx="43" cy="56" r="2.8" fill="#4A4038"/><circle cx="57" cy="56" r="2.8" fill="#4A4038"/>
+  <path d="M50 64l-3 3 3 3 3-3z" fill="#E8A0A8"/>
+  <path d="M50 70q-5 5-10 3M50 70q5 5 10 3" stroke="#4A4038" stroke-width="1.7" fill="none" stroke-linecap="round"/>
+  <circle cx="22" cy="80" r="8" fill="#FAF6F0"/>` },
+
+{ id:'cat', n:'猫', en:'a cat', layer:'ground', s:0.9, w:0.9,
+  svg:`<path d="M28 44 23 13 47 27Z" fill="#C99A6B"/><path d="M72 44 77 13 53 27Z" fill="#C99A6B"/>
+  <path d="M31 39 29 21 43 30Z" fill="#E8B9A0"/><path d="M69 39 71 21 57 30Z" fill="#E8B9A0"/>
+  <ellipse cx="50" cy="60" rx="27" ry="24" fill="#DBA97A"/>
+  <path d="M50 84q-19 0-24-11h48q-5 11-24 11z" fill="#C99A6B"/>
+  <circle cx="40" cy="55" r="4.2" fill="#4A4038"/><circle cx="60" cy="55" r="4.2" fill="#4A4038"/>
+  <path d="M50 65l-4.5 3.5 4.5 3.5 4.5-3.5z" fill="#E08AA8"/>
+  <path d="M50 72q-6 5-12 2M50 72q6 5 12 2" stroke="#6E5238" stroke-width="1.9" fill="none" stroke-linecap="round"/>
+  <g stroke="#6E5238" stroke-width="1.6" opacity=".5" stroke-linecap="round">
+  <path d="M19 56h13M19 63h13M81 56H68M81 63H68"/></g>` },
+
+{ id:'dog', n:'小狗', en:'a friendly dog', layer:'ground', s:0.95, w:1,
+  svg:`<ellipse cx="24" cy="58" rx="12" ry="23" fill="#9A7550" transform="rotate(-10 24 58)"/>
+  <ellipse cx="76" cy="58" rx="12" ry="23" fill="#9A7550" transform="rotate(10 76 58)"/>
+  <circle cx="50" cy="55" r="26" fill="#B58C64"/>
+  <ellipse cx="50" cy="70" rx="15" ry="12" fill="#EFDFC6"/>
+  <circle cx="40" cy="50" r="4.2" fill="#4A4038"/><circle cx="60" cy="50" r="4.2" fill="#4A4038"/>
+  <ellipse cx="50" cy="65" rx="6.5" ry="5" fill="#4A4038"/>
+  <path d="M50 70v5M50 75q-5 4-9 1M50 75q5 4 9 1" stroke="#4A4038" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <path d="M50 78q-6 7-3 13" stroke="#D96B5E" stroke-width="4.5" fill="none" stroke-linecap="round"/>` },
+
+{ id:'owl', n:'猫头鹰', en:'an owl', layer:'ground', s:0.85, w:0.85,
+  svg:`<ellipse cx="50" cy="58" rx="28" ry="33" fill="#9A7550"/>
+  <path d="M24 36 21 12 43 27Z" fill="#8A6A4A"/><path d="M76 36 79 12 57 27Z" fill="#8A6A4A"/>
+  <circle cx="38" cy="48" r="13" fill="#FAF6F0"/><circle cx="62" cy="48" r="13" fill="#FAF6F0"/>
+  <circle cx="38" cy="48" r="6.5" fill="#3A322C"/><circle cx="62" cy="48" r="6.5" fill="#3A322C"/>
+  <circle cx="40" cy="45" r="2.2" fill="#FFF"/><circle cx="64" cy="45" r="2.2" fill="#FFF"/>
+  <path d="M50 57l-5 6 5 5 5-5z" fill="#E8A34B"/>
+  <path d="M35 76q7 6 15 0 8 6 15 0v7H35z" fill="#7A5B3C" opacity=".6"/>
+  <path d="M40 89h5l-2 11zM55 89h5l-2 11z" fill="#E8A34B"/>` },
+
+/* ─── 水面 ─────────────────────────────────────────────── */
+{ id:'pond', n:'水', en:'a quiet pond', layer:'water', s:1.0, w:1.5,
+  svg:`<ellipse cx="50" cy="58" rx="48" ry="22" fill="#7FB8C4"/>
+  <ellipse cx="50" cy="54" rx="39" ry="15" fill="#9CCBD6"/>
+  <g stroke="#EAF6F9" stroke-width="3.4" fill="none" opacity=".85" stroke-linecap="round">
+  <path d="M20 52h18M56 62h22M32 68h16M60 44h14"/></g>` },
+
+{ id:'wave', n:'海浪', en:'rolling sea waves', layer:'water', s:1.3, w:1.7,
+  svg:`<path d="M2 94q26-11 48-4t48-7v11z" fill="#4A8FB0"/>
+  <path d="M18 94q0-27 21-35t35 6 6 29z" fill="#6FA8C9"/>
+  <path d="M35 94q0-19 14-25t25 4 4 21z" fill="#9CCBD6"/>
+  <path d="M48 94q0-13 9-17t17 3 3 14z" fill="#EAF6F9" opacity=".85"/>
+  <path d="M0 94h100" stroke="#3E7C9C" stroke-width="2.5"/>` },
+
+{ id:'fish', n:'鱼', en:'a fish', layer:'water', s:0.7, w:1.1,
+  svg:`<path d="M16 52q20-23 44-13t26 13q-8 13-26 13T16 52z" fill="#E8A34B"/>
+  <path d="M16 52 2 31v42z" fill="#D98E38"/><path d="M70 39q-10 13 0 26 10-13 0-26z" fill="#D98E38"/>
+  <path d="M48 37l11-11v17z" fill="#D98E38"/><path d="M50 70l11 11V64z" fill="#D98E38"/>
+  <circle cx="72" cy="48" r="4.2" fill="#3A322C"/><circle cx="73.5" cy="46.5" r="1.6" fill="#FFF"/>
+  <path d="M44 40q9 13 0 26" stroke="#D98E38" stroke-width="2.6" fill="none" opacity=".7"/>` },
+
+{ id:'boat', n:'小船', en:'a small sailboat', layer:'water', s:1.1, w:1.1,
+  svg:`<path d="M50 10v64" stroke="#8A6A4A" stroke-width="4.5" fill="none"/>
+  <path d="M54 16 92 66H54z" fill="#F7F2E6"/><path d="M46 24 16 66h30z" fill="#E4D6BC"/>
+  <path d="M6 72h88l-15 19H21z" fill="#B0574E"/><path d="M6 72h88l-2.5 4H8.5z" fill="#8E443D"/>
+  <path d="M54 16 92 66h-8L54 26z" fill="#EFE8D6"/>` },
+
+{ id:'dolphin', n:'海豚', en:'a leaping dolphin', layer:'water', s:1.2, w:1.3,
+  svg:`<path d="M12 86q10-35 41-43 23-6 35 5-11 8-23 8 9 7 7 17-15-2-23-11-17 7-37 24z" fill="#5E9CBE"/>
+  <path d="M46 41q15-5 26 4-11 6-26-4z" fill="#4A8FB0"/>
+  <path d="M78 42l17-9-9 15z" fill="#5E9CBE"/>
+  <path d="M30 80q7 11 5 21 11-7 13-17z" fill="#4A8FB0"/>
+  <circle cx="75" cy="52" r="3.6" fill="#20323F"/><circle cx="76.2" cy="50.8" r="1.3" fill="#FFF"/>` },
+
+{ id:'lotus', n:'荷花', en:'lotus flowers', layer:'water', s:1.0, w:1.1,
+  svg:`<ellipse cx="24" cy="82" rx="21" ry="8" fill="#6DAE9C"/><ellipse cx="76" cy="86" rx="19" ry="7" fill="#7FB8A8"/>
+  <path d="M50 68q-10-25 0-44 10 19 0 44z" fill="#F5C9DA"/>
+  <path d="M50 68q-19-15-25-34 20 6 25 34z" fill="#E8A0BC"/>
+  <path d="M50 68q19-15 25-34-20 6-25 34z" fill="#E8A0BC"/>
+  <path d="M50 68q-28-4-40-16 24-3 40 16z" fill="#8CC4B2"/><path d="M50 68q28-4 40-16-24-3-40 16z" fill="#8CC4B2"/>
+  <circle cx="50" cy="63" r="5" fill="#F0D070"/>` },
+
+{ id:'duck', n:'鸭子', en:'a duck', layer:'water', s:0.7, w:1.1,
+  svg:`<path d="M14 74q11-19 35-19 23 0 31 13 6 10-5 14H23q-13 0-9-8z" fill="#F0C049"/>
+  <path d="M14 74q11-19 35-19v32H23q-13 0-9-8z" fill="#F5D06A"/>
+  <path d="M62 52q-5-15 8-19 13-3 15 9 1 8-9 12z" fill="#F7DD8C"/>
+  <path d="M84 48q13-2 15 5t-13 6z" fill="#E8942F"/>
+  <circle cx="76" cy="42" r="3.6" fill="#3A322C"/><circle cx="77" cy="41" r="1.3" fill="#FFF"/>
+  <path d="M40 56q-9 8-3 15t15 0z" fill="#E8B04B"/>
+  <path d="M20 86q27 6 56 0" stroke="#4A8FB0" stroke-width="3" fill="none" stroke-linecap="round" opacity=".8"/>` },
+
+{ id:'turtle', n:'乌龟', en:'a turtle', layer:'water', s:0.7, w:1.15,
+  svg:`<path d="M16 68q4-31 34-31t34 31z" fill="#5E9250"/>
+  <path d="M50 37q20 0 34 31H50z" fill="#4F7F46"/>
+  <path d="M12 68h76q0 7-7 7H19q-7 0-7-7z" fill="#4F7F46"/>
+  <g stroke="#3F6B3C" stroke-width="3" fill="none" opacity=".75"><path d="M50 40q7 12 7 28M50 40q-7 12-7 28M24 57h52"/></g>
+  <circle cx="88" cy="64" r="9" fill="#7FB06E"/><circle cx="91.5" cy="61" r="2.6" fill="#3A322C"/>
+  <rect x="18" y="72" width="13" height="11" rx="5.5" fill="#5E9250"/>
+  <rect x="67" y="72" width="13" height="11" rx="5.5" fill="#5E9250"/>` },
+
+/* ─── 第二批：让画面有更多可梦的材料 ─────────────────────── */
+
+{ id:'aurora', n:'极光', en:'an aurora', layer:'sky', s:2.1, w:1.9,
+  svg:`<g opacity=".82">
+  <path d="M10 92q6-46 18-64 8-12 14 4 4 14-2 36-4 14-6 24z" fill="#6FDCC0"/>
+  <path d="M34 92q8-52 22-70 10-12 14 6 3 16-4 40-4 14-6 24z" fill="#8FE8CE"/>
+  <path d="M60 92q10-48 24-62 10-10 12 8 2 16-6 36-4 10-6 18z" fill="#A8F0DA"/></g>
+  <path d="M44 92q4-42 16-58" fill="none" stroke="#DCFCED" stroke-width="2.5" opacity=".7"/>
+  <path d="M24 92q2-34 10-48" fill="none" stroke="#DCFCED" stroke-width="2" opacity=".5"/>` },
+
+{ id:'meteor', n:'流星', en:'a shooting star', layer:'sky', s:0.95, w:1.3,
+  svg:`<path d="M4 12 58 44 52 53 10 27z" fill="#F5E7AC" opacity=".40"/>
+  <path d="M28 29 60 46 54 55 33 42z" fill="#F8EECB" opacity=".70"/>
+  <circle cx="65" cy="52" r="9.5" fill="#FFF6D8"/><circle cx="65" cy="52" r="4.6" fill="#FFFFFF"/>
+  <circle cx="82" cy="42" r="2.4" fill="#FFF6D8"/><circle cx="86" cy="62" r="1.8" fill="#FFF6D8"/>` },
+
+{ id:'snow', n:'雪花', en:'snowflakes', layer:'sky', s:0.6, w:1,
+  svg:`<g stroke="#EDF7FC" stroke-width="5" stroke-linecap="round" fill="none">
+  <path d="M50 5v90M12 28l76 44M88 28 12 72"/></g>
+  <g stroke="#EDF7FC" stroke-width="4" stroke-linecap="round" fill="none">
+  <path d="M50 26 36 16M50 26l14-10M50 74 36 84M50 74l14 10"/>
+  <path d="M27 38 15 33M27 38l-3-12M73 38l12-5M73 38l3-12"/>
+  <path d="M27 62l-12 5M27 62l-3 12M73 62l12 5M73 62l3 12"/></g>
+  <circle cx="50" cy="50" r="5" fill="#FFFFFF"/>` },
+
+{ id:'geese', n:'雁群', en:'a skein of geese', layer:'sky', s:0.95, w:1.55,
+  svg:`<g fill="none" stroke="#54606E" stroke-width="4.4" stroke-linecap="round">
+  <path d="M36 18q7-9 14 0 7-9 14 0"/>
+  <path d="M26 30q6-8 12 0 6-8 12 0"/><path d="M46 30q6-8 12 0 6-8 12 0"/>
+  <path d="M14 42q6-8 12 0 6-8 12 0"/><path d="M62 42q6-8 12 0 6-8 12 0"/>
+  <path d="M4 54q5-7 10 0 5-7 10 0"/><path d="M76 54q5-7 10 0 5-7 10 0"/></g>` },
+
+{ id:'airship', n:'飞艇', en:'an airship', layer:'sky', s:1.25, w:1.7,
+  svg:`<ellipse cx="48" cy="42" rx="36" ry="17" fill="#E8DCC4"/>
+  <ellipse cx="48" cy="36" rx="28" ry="9" fill="#F6EEDC"/>
+  <path d="M12 42q36 14 72 0" fill="none" stroke="#D2C3A6" stroke-width="2.4"/>
+  <path d="M14 30l-9-12 15 4z" fill="#B0574E"/><path d="M14 54l-9 12 15-4z" fill="#B0574E"/>
+  <path d="M48 59l-8 8h16z" fill="#B0574E"/>
+  <rect x="34" y="67" width="28" height="17" rx="5" fill="#8A6A4A"/>
+  <rect x="39" y="71" width="8" height="8" rx="2" fill="#8FB8D6"/><rect x="50" y="71" width="8" height="8" rx="2" fill="#8FB8D6"/>
+  <path d="M44 59v8M54 59v8" stroke="#8A6A4A" stroke-width="2"/>` },
+
+{ id:'rain', n:'雨', en:'falling rain', layer:'sky', s:1.3, w:1.6,
+  svg:`<g stroke="#A8C8DC" stroke-width="3.4" stroke-linecap="round" opacity=".88">
+  <path d="M14 8 8 32M34 2l-6 22M54 10l-6 22M74 4l-6 22M92 12l-6 22
+           M22 42 16 64M42 36l-6 22M62 44l-6 22M82 38l-6 22
+           M14 74 8 96M34 68l-6 22M54 76l-6 18M74 70l-6 22M92 78l-6 16"/></g>` },
+
+{ id:'waterfall', n:'瀑布', en:'a waterfall', layer:'mid', s:2.0, w:1.15,
+  svg:`<path d="M4 28h92l-11 64H15z" fill="#8E8272"/>
+  <path d="M4 28h92v9H4z" fill="#A79A88"/>
+  <path d="M33 28h34v56H33z" fill="#BBD8E4"/>
+  <path d="M37 31h10v53H37z" fill="#DAEEF6" opacity=".85"/>
+  <path d="M54 33h8v51h-8z" fill="#DAEEF6" opacity=".6"/>
+  <ellipse cx="50" cy="88" rx="31" ry="9" fill="#9CCBD6"/>
+  <g fill="#EAF6FA" opacity=".85"><circle cx="35" cy="80" r="4"/><circle cx="63" cy="78" r="3.4"/><circle cx="48" cy="84" r="5"/><circle cx="56" cy="71" r="2.6"/></g>` },
+
+{ id:'castle', n:'城堡', en:'a castle', layer:'mid', s:1.55, w:1.2,
+  svg:`<path d="M10 92V52h8V40h8v12h8V40h8v12h8V40h8v12h8V40h8v12h8v40z" fill="#C9BFAE"/>
+  <path d="M10 92V52h8V40h8v12h8v40z" fill="#DCD3C2"/>
+  <path d="M10 52h72v5H10z" fill="#B5A996"/>
+  <path d="M42 92V72a8 8 0 0 1 16 0v20z" fill="#7A5E42"/>
+  <g fill="#8FB8D6"><rect x="24" y="62" width="9" height="10" rx="4"/><rect x="60" y="62" width="9" height="10" rx="4"/></g>
+  <path d="M46 40V24h8v16z" fill="#D9CFBC"/><path d="M44 24h12l-6-11z" fill="#B0574E"/>
+  <path d="M40 92h20v-4H40z" fill="#A89B86"/>` },
+
+{ id:'lighthouse', n:'灯塔', en:'a lighthouse', layer:'mid', s:1.5, w:0.85,
+  svg:`<path d="M38 90 43 32h14l5 58z" fill="#F2E8D4"/>
+  <path d="M43 32h14l1 12H42z" fill="#D8CDB4"/>
+  <g fill="#B0574E"><path d="M39.6 74h20.8l.9 10H38.7z"/><path d="M41.7 56h16.6l.9 10H40.8z"/></g>
+  <rect x="40" y="21" width="20" height="11" rx="2" fill="#4A4038"/>
+  <rect x="43" y="23" width="14" height="7" fill="#F5D77A"/>
+  <path d="M36 21h28l-4-7H40z" fill="#B0574E"/><path d="M50 14 44 4h12z" fill="#B0574E"/>
+  <circle cx="50" cy="4" r="2.6" fill="#F0C049"/>
+  <g stroke="#F5D77A" stroke-width="2.8" opacity=".7" stroke-linecap="round">
+  <path d="M28 26 15 22M28 31 15 31M28 36 15 40"/></g>
+  <g stroke="#F5D77A" stroke-width="2.8" opacity=".7" stroke-linecap="round">
+  <path d="M72 26 85 22M72 31h13M72 36 85 40"/></g>` },
+
+{ id:'hills', n:'丘陵', en:'rolling hills', layer:'mid', s:1.95, w:2.0,
+  svg:`<path d="M2 92q2-42 30-42t28 42z" fill="#7FA862"/>
+  <path d="M38 92q4-48 30-48t30 48z" fill="#94BC74"/>
+  <path d="M12 94q6-34 26-34t26 34z" fill="#A8C88A"/>
+  <path d="M0 92h100v8H0z" fill="#6E9E5E"/>` },
+
+{ id:'forest', n:'森林', en:'a forest treeline', layer:'mid', s:1.9, w:1.85,
+  svg:`<g fill="#3F6B45">
+  <path d="M4 90 11 50l7 40z"/><path d="M18 90 25 38l7 52z"/><path d="M33 90 39 28l6 62z"/>
+  <path d="M47 90 54 42l7 48z"/><path d="M61 90 68 32l7 58z"/><path d="M76 90 82 48l6 42z"/>
+  <path d="M89 90 95 40l6 50z"/></g>
+  <g fill="#4F7F55"><path d="M11 74 25 38l6 36z"/><path d="M54 66 68 32l6 34z"/></g>
+  <path d="M0 88h100v8H0z" fill="#345A3A"/>` },
+
+{ id:'tower', n:'塔', en:'a tower', layer:'mid', s:1.5, w:0.8,
+  svg:`<path d="M40 90 44 34h12l4 56z" fill="#D9CFBC"/><path d="M50 34h6l4 56h-6z" fill="#C1B49C"/>
+  <path d="M44 34h12v8H44z" fill="#C1B49C"/>
+  <path d="M37 34h26l-3-9H40z" fill="#B0574E"/><path d="M42 25h16l-3-8H45z" fill="#B0574E"/>
+  <path d="M46 17h8l-2-8h-4z" fill="#B0574E"/>
+  <rect x="47" y="52" width="6" height="10" rx="3" fill="#7A5E42"/>
+  <rect x="47" y="70" width="6" height="10" rx="3" fill="#7A5E42"/>
+  <circle cx="50" cy="7" r="2.8" fill="#F0C049"/>` },
+
+{ id:'deer', n:'鹿', en:'a deer', layer:'ground', s:1.25, w:1.05,
+  svg:`<g fill="none" stroke="#8A6234" stroke-width="2.6" stroke-linecap="round">
+  <path d="M73 48V32M73 40l-8-7M73 37l8-7M73 33l-5-9M73 33l6-8"/></g>
+  <g fill="#A8794C"><rect x="31" y="73" width="5" height="19" rx="2.5"/><rect x="41" y="75" width="5" height="19" rx="2.5"/>
+  <rect x="53" y="75" width="5" height="19" rx="2.5"/><rect x="62" y="73" width="5" height="19" rx="2.5"/></g>
+  <path d="M26 60q-9-3-13 4 7 1 12-1z" fill="#C29260"/>
+  <ellipse cx="46" cy="66" rx="21" ry="14" fill="#C29260"/>
+  <path d="M46 52q11 0 21 6v8q-10 6-21 6z" fill="#A8794C" opacity=".45"/>
+  <ellipse cx="71" cy="55" rx="10" ry="9" fill="#C29260"/>
+  <path d="M78 49q7-4 9 3t-7 6z" fill="#D8A870"/>
+  <circle cx="77" cy="53" r="2.3" fill="#3A322C"/>
+  <path d="M73 62q2 3 5 2" stroke="#3A322C" stroke-width="1.8" fill="none" stroke-linecap="round"/>` },
+
+{ id:'fox', n:'狐狸', en:'a fox', layer:'ground', s:1.0, w:1.15,
+  svg:`<path d="M28 34 22 11l20 15z" fill="#D8763F"/><path d="M72 34 78 11 58 26z" fill="#D8763F"/>
+  <path d="M31 31 27 17l13 9z" fill="#3A322C"/><path d="M69 31 73 17l-13 9z" fill="#3A322C"/>
+  <path d="M50 88q-24 0-30-22-4-14 8-22 10-7 22-7t22 7q12 8 8 22-6 22-30 22z" fill="#E08A4C"/>
+  <path d="M50 88q-13 0-18-12 7 4 18 4t18-4q-5 12-18 12z" fill="#F5E8D8"/>
+  <path d="M22 60q-13 4-15 15 13 1 18-9z" fill="#E08A4C"/><path d="M22 60q-11 4-13 14 7-8 13-9z" fill="#F5E8D8"/>
+  <ellipse cx="40" cy="49" rx="4" ry="4.4" fill="#3A322C"/><ellipse cx="60" cy="49" rx="4" ry="4.4" fill="#3A322C"/>
+  <ellipse cx="50" cy="62" rx="5" ry="4" fill="#3A322C"/>
+  <path d="M50 66v4M50 70q-5 4-8 1M50 70q5 4 8 1" stroke="#3A322C" stroke-width="2" fill="none" stroke-linecap="round"/>` },
+
+{ id:'panda', n:'熊猫', en:'a panda', layer:'ground', s:1.1, w:1,
+  svg:`<ellipse cx="26" cy="64" rx="9.5" ry="10" fill="#3A322C"/><ellipse cx="74" cy="64" rx="9.5" ry="10" fill="#3A322C"/>
+  <ellipse cx="50" cy="70" rx="27" ry="24" fill="#F4F2EE"/>
+  <ellipse cx="38" cy="86" rx="10" ry="7" fill="#3A322C"/><ellipse cx="62" cy="86" rx="10" ry="7" fill="#3A322C"/>
+  <ellipse cx="34" cy="24" rx="9" ry="10" fill="#3A322C"/><ellipse cx="66" cy="24" rx="9" ry="10" fill="#3A322C"/>
+  <circle cx="50" cy="40" r="24" fill="#F4F2EE"/>
+  <ellipse cx="38" cy="40" rx="10" ry="11" fill="#3A322C" transform="rotate(-14 38 40)"/>
+  <ellipse cx="62" cy="40" rx="10" ry="11" fill="#3A322C" transform="rotate(14 62 40)"/>
+  <circle cx="38" cy="40" r="4.2" fill="#F4F2EE"/><circle cx="62" cy="40" r="4.2" fill="#F4F2EE"/>
+  <circle cx="39" cy="39" r="1.8" fill="#3A322C"/><circle cx="63" cy="39" r="1.8" fill="#3A322C"/>
+  <ellipse cx="50" cy="54" rx="6" ry="4.5" fill="#3A322C"/>
+  <path d="M50 58v4M50 62q-5 4-9 1M50 62q5 4 9 1" stroke="#3A322C" stroke-width="2" fill="none" stroke-linecap="round"/>` },
+
+{ id:'snail', n:'蜗牛', en:'a snail', layer:'ground', s:0.75, w:1.25,
+  svg:`<path d="M8 88q1-13 16-14 15-1 28 0 15 1 32 0 13-1 15 6 1 8-11 8H13q-5 0-5-0z" fill="#E2CB9E"/>
+  <path d="M8 88q1-13 16-14h28v16H13q-5 0-5-2z" fill="#D6BC88"/>
+  <circle cx="56" cy="62" r="24" fill="#B58C5E"/><circle cx="56" cy="62" r="17" fill="#D2B78C"/>
+  <circle cx="56" cy="62" r="10" fill="#B58C5E"/><circle cx="56" cy="62" r="4" fill="#D2B78C"/>
+  <circle cx="84" cy="72" r="10" fill="#E2CB9E"/>
+  <path d="M88 65V52M80 65V52" stroke="#D6BC88" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+  <circle cx="88" cy="50" r="2.8" fill="#8A6234"/><circle cx="80" cy="50" r="2.8" fill="#8A6234"/>
+  <circle cx="91" cy="70" r="1.9" fill="#3A322C"/>` },
+
+{ id:'ladybug', n:'瓢虫', en:'a ladybird', layer:'ground', s:0.55, w:0.95,
+  svg:`<path d="M40 20 33 11M60 20l7-9" stroke="#3A322C" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+  <circle cx="32" cy="10" r="2.5" fill="#3A322C"/><circle cx="68" cy="10" r="2.5" fill="#3A322C"/>
+  <circle cx="50" cy="58" r="28" fill="#D0453C"/>
+  <path d="M50 30a28 28 0 0 0 0 56z" fill="#BE3A32"/>
+  <ellipse cx="50" cy="28" rx="14" ry="12" fill="#3A322C"/>
+  <path d="M50 30v56" stroke="#3A322C" stroke-width="3.2"/>
+  <g fill="#3A322C"><circle cx="35" cy="49" r="5.2"/><circle cx="65" cy="49" r="5.2"/>
+  <circle cx="37" cy="70" r="4.6"/><circle cx="63" cy="70" r="4.6"/><circle cx="50" cy="76" r="4.2"/></g>` },
+
+{ id:'dragonfly', n:'蜻蜓', en:'a dragonfly', layer:'ground', s:0.65, w:1.25,
+  svg:`<g fill="#BBD8E4" opacity=".58" stroke="#8FB8D6" stroke-width="1.3">
+  <ellipse cx="24" cy="46" rx="23" ry="8.5" transform="rotate(-11 24 46)"/>
+  <ellipse cx="76" cy="46" rx="23" ry="8.5" transform="rotate(11 76 46)"/>
+  <ellipse cx="27" cy="61" rx="20" ry="6.8" transform="rotate(-6 27 61)"/>
+  <ellipse cx="73" cy="61" rx="20" ry="6.8" transform="rotate(6 73 61)"/></g>
+  <path d="M50 88V30" stroke="#4A8FB0" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="50" cy="24" r="10" fill="#5E9CBE"/>
+  <circle cx="45.5" cy="22" r="3.2" fill="#2E4256"/><circle cx="56" cy="22" r="3.2" fill="#2E4256"/>
+  <path d="M36 70h28M38 78h24" stroke="#3E7C9C" stroke-width="2" opacity=".55"/>
+  <circle cx="46.5" cy="21" r="1.1" fill="#FFF"/><circle cx="57" cy="21" r="1.1" fill="#FFF"/>` },
+
+{ id:'dandelion', n:'蒲公英', en:'a dandelion clock', layer:'ground', s:0.95, w:1,
+  svg:`<path d="M50 96V50" stroke="#4F8A5E" stroke-width="3.6" fill="none"/>
+  <path d="M50 80q-15-2-19-13 15 0 19 13z" fill="#5E9250"/>
+  <g stroke="#EEF3F7" stroke-width="1.8" stroke-linecap="round">
+  <path d="M50 46V14M50 46 26 20M50 46 74 20M50 46 14 36M50 46 86 36
+           M50 46 18 56M50 46 82 56M50 46 30 70M50 46 70 70M50 46 44 10M50 46 56 10"/></g>
+  <g fill="#F7FAFC"><circle cx="50" cy="12" r="4.2"/><circle cx="25" cy="18" r="3.8"/><circle cx="75" cy="18" r="3.8"/>
+  <circle cx="12" cy="36" r="3.6"/><circle cx="88" cy="36" r="3.6"/><circle cx="17" cy="57" r="3.4"/><circle cx="83" cy="57" r="3.4"/>
+  <circle cx="29" cy="71" r="3.2"/><circle cx="71" cy="71" r="3.2"/><circle cx="43" cy="9" r="3.2"/><circle cx="57" cy="9" r="3.2"/></g>
+  <circle cx="50" cy="46" r="7.5" fill="#F7FAFC"/>` },
+
+{ id:'path', n:'小径', en:'a winding path', layer:'ground', s:1.5, w:1.7,
+  svg:`<path d="M40 98h20l16-56H24z" fill="#D8C39E"/>
+  <path d="M44 98h12l11-38H33z" fill="#EADBBC" opacity=".65"/>
+  <g fill="#B8A47E" opacity=".75"><ellipse cx="45" cy="88" rx="4.4" ry="2.6"/><ellipse cx="57" cy="78" rx="4" ry="2.4"/>
+  <ellipse cx="43" cy="68" rx="3.6" ry="2.2"/><ellipse cx="58" cy="60" rx="3.2" ry="2"/><ellipse cx="48" cy="52" rx="2.8" ry="1.8"/></g>
+  <g fill="#8FB06E"><path d="M38 98h-4l3-10z"/><path d="M62 98h4l-3-12z"/><path d="M32 88q-8-2-10-9 8 1 10 9z" fill="#7FA862"/>
+  <path d="M68 84q8-3 10-10-8 1-10 10z" fill="#7FA862"/></g>` },
+
+{ id:'whale', n:'鲸鱼', en:'a whale', layer:'water', s:1.7, w:1.8,
+  svg:`<g stroke="#BBD8E4" stroke-width="2.6" fill="none" opacity=".85" stroke-linecap="round">
+  <path d="M78 30q0-10 0-15M78 30q-9 6-11 13M78 30q9 6 11 13"/></g>
+  <path d="M6 58q-7-15 4-23 2 12 11 15-9 4-15 8z" fill="#4A6E8C"/>
+  <path d="M8 62q10-23 40-25 34-2 45 10-9 17-31 23-24 6-44-2-9-3-10-6z" fill="#4A6E8C"/>
+  <path d="M8 62q10-23 40-25 34-2 45 10-9 17-31 23-23 6-54-8z" fill="#5E86A4"/>
+  <path d="M30 42q14-8 30-4" stroke="#3E5F7C" stroke-width="2.4" fill="none" opacity=".5"/>
+  <circle cx="71" cy="52" r="3.8" fill="#1E3244"/><circle cx="72" cy="50.5" r="1.4" fill="#FFF"/>
+  <path d="M28 62q22 8 44 2" stroke="#3E5F7C" stroke-width="2.2" fill="none" opacity=".55"/>` },
+
+{ id:'jellyfish', n:'水母', en:'a jellyfish', layer:'water', s:1.3, w:1.05,
+  svg:`<g fill="none" stroke="#C4B6E0" stroke-width="3" stroke-linecap="round">
+  <path d="M32 64q-2 14 2 26M42 66q2 16-2 28M54 66q-2 18 2 28M65 63q2 15-2 24"/></g>
+  <path d="M19 56q0-33 31-33t31 33q-14 8-31 8t-31-8z" fill="#B7A8D8" opacity=".92"/>
+  <path d="M22 56q0-30 28-30t28 30q-13 7-28 7t-28-7z" fill="#D6CBEC" opacity=".75"/>
+  <g fill="#EFE9F8" opacity=".85"><circle cx="34" cy="38" r="5.5"/><circle cx="61" cy="34" r="4.2"/><circle cx="48" cy="45" r="3.6"/></g>` },
+
+{ id:'starfish', n:'海星', en:'a starfish', layer:'water', s:0.8, w:1,
+  svg:`<path d="M50 6 64.1 30.6 91.9 36.4 72.8 57.4 75.9 85.6 50 74 24.1 85.6 27.2 57.4 8.1 36.4 35.9 30.6Z" fill="#E89A5E"/>
+  <path d="M50 6 64.1 30.6 50 50z" fill="#F0B07A"/>
+  <g fill="#C97C45"><circle cx="50" cy="40" r="3.2"/><circle cx="39" cy="52" r="2.6"/><circle cx="61" cy="52" r="2.6"/>
+  <circle cx="50" cy="63" r="2.8"/><circle cx="33" cy="40" r="2.2"/><circle cx="67" cy="40" r="2.2"/>
+  <circle cx="36" cy="68" r="2"/><circle cx="64" cy="68" r="2"/></g>` },
+
+{ id:'swan', n:'天鹅', en:'a swan', layer:'water', s:1.2, w:1.25,
+  svg:`<path d="M58 74q-5-22 8-33" stroke="#FAF8F4" stroke-width="12" fill="none" stroke-linecap="round"/>
+  <ellipse cx="41" cy="78" rx="28" ry="14" fill="#FAF8F4"/>
+  <path d="M14 70q-5-13 6-15 5 8 5 15z" fill="#F2EDE2"/>
+  <path d="M34 70q15-9 27-2-11 11-27 2z" fill="#F2EDE2"/>
+  <circle cx="68" cy="40" r="10" fill="#FAF8F4"/>
+  <path d="M76 38q11-3 13 3t-12 6z" fill="#E8A34B"/>
+  <path d="M74 44q6 1 9-1" stroke="#C9822F" stroke-width="1.6" fill="none"/>
+  <circle cx="70" cy="37" r="2.3" fill="#3A322C"/>
+  <path d="M18 86q26 6 56 0" stroke="#8FB8C4" stroke-width="2.8" fill="none" opacity=".7"/>` },
+
+{ id:'crab', n:'螃蟹', en:'a crab', layer:'water', s:0.75, w:1.25,
+  svg:`<g stroke="#D96B5E" stroke-width="4.6" fill="none" stroke-linecap="round">
+  <path d="M31 74 22 87M40 79l-4 12M60 79l4 12M69 74l8 13"/></g>
+  <g fill="#D96B5E"><path d="M26 57q-15-4-21-15 13 0 19 7z"/><path d="M74 57q15-4 21-15-13 0-19 7z"/>
+  <path d="M17 62q-11 3-15 11 11 0 15-7z"/><path d="M83 62q11 3 15 11-11 0-15-7z"/></g>
+  <ellipse cx="50" cy="60" rx="27" ry="19" fill="#D96B5E"/>
+  <ellipse cx="50" cy="55" rx="22" ry="13" fill="#EB9182"/>
+  <circle cx="38" cy="48" r="4.8" fill="#3A322C"/><circle cx="62" cy="48" r="4.8" fill="#3A322C"/>
+  <circle cx="39.5" cy="46.5" r="1.7" fill="#FFF"/><circle cx="63.5" cy="46.5" r="1.7" fill="#FFF"/>
+  <path d="M43 67q7 5 14 0" stroke="#B9534A" stroke-width="2.2" fill="none" stroke-linecap="round"/>` }
+];
+const LAYER_NAME = { sky:'天空', mid:'中景', ground:'地面', water:'水面' };
+
+/* ══════════════════════════════════════════════════════════════
+   构图引擎
+   planArt() 只算一次「谁在第几层、什么位置、多大」，返回归一化坐标；
+   drawArt() 再按任意尺寸（预览 900px / 成品 1600px）绘制同一份布局。
+   这样屏幕上看到的就是导出的，不会两张皮。
+   ══════════════════════════════════════════════════════════════ */
+
+const HORIZON_F = 0.615;          // 地平线位置（占画面高度比例）
+const DEF_ASPECT = 4/3;            // 默认画布宽高比；文创导出会用到 1:1 与 3:4
+function hwOf(aspect){ return 1 / Math.max(0.5, aspect); }   // 高÷宽，把「占高」换算成「占宽」
+
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);
+  t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+
+function hex2rgba(hex,a){
+  const h=hex.replace('#','');
+  const n=parseInt(h.length===3?h.split('').map(c=>c+c).join(''):h,16);
+  return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a})`;
+}
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+
+/* ── 单条带内横向铺排 ──────────────────────────────────────────
+   每个元素的横向占位按「尺寸 × w 系数」分配，总宽超标就整条等比缩小。
+   ySmall / yBig 分别是「最小的那个」和「最大的那个」的基线位置：
+   天空/水面/地面层是越大越靠下（离观者越近），中景层正好相反。   */
+function layoutBand(items, spanFrac, ySmall, yBig, unitFrac, boost, rnd, out, layer, hw){
+  if(!items.length) return;
+  const sizeH  = items.map(it => unitFrac * it.s * boost);          // 占画面高
+  const widthW = items.map((it,i) => sizeH[i] * (it.w || 1) * hw);  // 换算成占画面宽
+  const totW = widthW.reduce((a,b)=>a+b,0) || 1;
+  const fit  = Math.min(1, spanFrac / totW);
+  const used = totW * fit;
+  let cursor = (1 - used) / 2;
+  const list = items.map(i=>i.s), maxS = Math.max.apply(null,list), minS = Math.min.apply(null,list);
+  items.forEach((it,i)=>{
+    const w = widthW[i] * fit;
+    const cx = clamp(cursor + w/2 + (rnd()-0.5)*w*0.38, -0.02, 1.02);
+    cursor += w;
+    const t = (maxS === minS) ? 0.55 : (it.s - minS)/(maxS - minS);
+    out.push({ el: it, cx: cx,
+               by: ySmall + t*(yBig - ySmall),
+               size: sizeH[i]*fit, wf: (it.w || 1),
+               rot: (layer === 'mid') ? 0 : (rnd()-0.5)*4, layer: layer });
+  });
+}
+
+/* ── 画面规划 ────────────────────────────────────────────────── */
+function planArt(liked, seed, aspect){
+  aspect = aspect || DEF_ASPECT;
+  const hw = hwOf(aspect);
+  const rnd = mulberry32(seed >>> 0);
+  const n = liked.length;
+  // 喜欢的东西越少，每个就画得越大 —— 空画面不至于荒凉
+  const boost = n<=2 ? 1.5 : n<=4 ? 1.3 : n<=6 ? 1.12 : 1.0;
+
+  const by = { sky:[], mid:[], ground:[], water:[] };
+  liked.forEach(e => (by[e.layer] || by.ground).push(e));
+  Object.keys(by).forEach(k => by[k].sort((x,y)=> y.s - x.s));
+
+  const place = [];
+  const U = 0.175;                                   // 基准尺寸（占画面高）
+  const hasWater = by.water.length > 0;
+  // 地平线也随每一轮浮动：每一幅画因此是不同的那片风景
+  const HZ = 0.575 + rnd()*0.075;
+  const WATERLINE = HZ + 0.175;
+
+  layoutBand(by.sky,    0.99, 0.075, HZ - 0.115, U*0.80, boost, rnd, place, 'sky', hw);
+  layoutBand(by.mid,    1.00, HZ + 0.030, HZ - 0.030, U, boost, rnd, place, 'mid', hw);
+  layoutBand(by.ground, 1.00, HZ + 0.145,
+                            hasWater ? WATERLINE - 0.006 : Math.min(0.982, HZ + 0.360),
+                            hasWater ? U*0.60 : U*0.85, boost, rnd, place, 'ground', hw);
+  if(hasWater){
+    layoutBand(by.water, 1.00, WATERLINE + 0.045, Math.min(0.962, WATERLINE + 0.175),
+                            U*0.78, boost, rnd, place, 'water', hw);
+    // 水里游的不能浮到岸上去：装不下就等比缩到装得下，顶端至少压在水线下
+    place.filter(p => p.layer === 'water').forEach(p => {
+      const maxSize = 0.990 - WATERLINE;
+      if(p.size > maxSize) p.size = maxSize;
+      p.by = Math.min(0.990, Math.max(p.by, WATERLINE + p.size));
+    });
+  }
+
+  return { place: place, hasWater: hasWater, horizon: HZ, waterline: WATERLINE, boost: boost,
+           aspect: aspect,
+           sun: place.find(p => p.el.id === 'sun' || p.el.id === 'moon') || null };
+}
+
+/* ── 元素图预加载（按像素尺寸分档缓存，两条渲染路径各自有自己的一档）── */
+const imgCache = new Map();
+function svgUrl(svg, px){
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="${px}" height="${px}">${svg}</svg>`);
+}
+function pxFor(p, H){
+  // 按 64px 分档，让不同尺寸的元素尽量复用同一张位图。
+  // 要按「实际画出来的宽度」取样，否则山、极光这类横向很宽的元素会被浏览器放大而发糊。
+  const need = p.size * H * Math.max(1, p.wf || 1) * 1.08;
+  return clamp(Math.ceil(need / 64) * 64, 128, 1536);
+}
+let photoVer = 0;                       // 换了照片就 +1，让元素图缓存失效
+function photoOf(el){ return (CFG.photos && CFG.photos[el.id]) || ''; }
+function getImg(el, px){
+  const ph = photoOf(el);
+  const k = px + '|' + el.id + '|' + (ph ? ('P' + photoVer) : 'S');
+  let rec = imgCache.get(k);
+  if(!rec){
+    // 多轮之后尺寸会各不相同，缓存无限增长会吃掉 iPad 的内存
+    if(imgCache.size > 150){
+      const drop = Math.floor(imgCache.size/3);
+      let i = 0;
+      for(const key of imgCache.keys()){ if(i++ >= drop) break; imgCache.delete(key); }
+    }
+    const im = new Image();
+    rec = { im, ready:false, isPhoto: !!ph,
+            p: new Promise(res=>{ im.onload = im.onerror = ()=>{ rec.ready = true; res(); }; }) };
+    im.src = ph || svgUrl(el.svg, px);
+    imgCache.set(k, rec);
+  }
+  return rec;
+}
+/* 照片是方形裁切过的；画进长方形的元素框时按「填满并裁掉多余」处理，
+   直接拉伸会把照片压扁。手绘插图则照旧铺满整个框。 */
+function blitElement(ctx, rec, dw, dh){
+  const im = rec.im;
+  if(rec.isPhoto && im.naturalWidth){
+    const s = Math.min(im.naturalWidth, im.naturalHeight);
+    ctx.drawImage(im, (im.naturalWidth-s)/2, (im.naturalHeight-s)/2, s, s, -dw/2, -dh/2, dw, dh);
+  }else{
+    ctx.drawImage(im, -dw/2, -dh/2, dw, dh);
+  }
+}
+function placementsOf(plan){
+  if(plan.mode) return [].concat(plan.items || [], plan.echoes || [], plan.motes || []);
+  return plan.place;
+}
+async function ensureImgs(plan, H){
+  await Promise.all(placementsOf(plan).map(p => getImg(p.el, pxFor(p, H)).p));
+}
+
+/* ══════════════════════════════════════════════════════════════
+   意识流构图
+   写实版是「谁站在哪个位置」；这一版换掉整个前提——
+   画面里没有地平线，也没有前后排。只有一条穿过画布的流，
+   学员挑的东西沿着这条流漂，大小悬殊、各自歪着、
+   有的半透明地化进颜色里。它们仍在，只是不再排队。
+   ══════════════════════════════════════════════════════════════ */
+
+function makeFlow(rnd){
+  const E = ['L','R','T','B'];
+  let a = E[Math.floor(rnd()*4)], b = a, guard = 0;
+  while(b === a && guard++ < 10) b = E[Math.floor(rnd()*4)];
+  const at = (e,t)=> e==='L' ? {x:-0.07, y:t} : e==='R' ? {x:1.07, y:t}
+                  : e==='T' ? {x:t, y:-0.07} : {x:t, y:1.07};
+  return { p0: at(a, 0.20+rnd()*0.60),
+           p1: { x:0.08+rnd()*0.84, y:0.08+rnd()*0.84 },
+           p2: { x:0.08+rnd()*0.84, y:0.08+rnd()*0.84 },
+           p3: at(b, 0.20+rnd()*0.60) };
+}
+function bezAt(f,t){
+  const u=1-t, a=u*u*u, b=3*u*u*t, c=3*u*t*t, d=t*t*t;
+  return { x: a*f.p0.x + b*f.p1.x + c*f.p2.x + d*f.p3.x,
+           y: a*f.p0.y + b*f.p1.y + c*f.p2.y + d*f.p3.y };
+}
+function bezDir(f,t){
+  const u=1-t;
+  return { x: 3*u*u*(f.p1.x-f.p0.x) + 6*u*t*(f.p2.x-f.p1.x) + 3*t*t*(f.p3.x-f.p2.x),
+           y: 3*u*u*(f.p1.y-f.p0.y) + 6*u*t*(f.p2.y-f.p1.y) + 3*t*t*(f.p3.y-f.p2.y) };
+}
+function flowNorm(f,t){
+  const d = bezDir(f,t), l = Math.hypot(d.x,d.y) || 1;
+  return { x: -d.y/l, y: d.x/l };
+}
+function flowPath(ctx, f, off, W, H){
+  const N = 30;
+  ctx.beginPath();
+  for(let i=0;i<=N;i++){
+    const t = i/N, p = bezAt(f,t), n = flowNorm(f,t);
+    const x = (p.x + n.x*off)*W, y = (p.y + n.y*off)*H;
+    i ? ctx.lineTo(x,y) : ctx.moveTo(x,y);
+  }
+}
+
+function hexLum(h){
+  const v = parseInt(h.slice(1), 16);
+  return (0.299*((v>>16)&255) + 0.587*((v>>8)&255) + 0.114*(v&255)) / 255;
+}
+
+const DREAM_COLS = 5;   // sky0 / sky2 / glow / ground0 / water0
+
+/* 元素的「明暗档」：正片叠底只能压暗，白色元素乘上去等于没画。
+   从 SVG 里的颜色字面量估一个平均明度，用来决定它能不能参与叠色。 */
+const _lumCache = new Map();
+function elemLum(el){
+  if(_lumCache.has(el.id)) return _lumCache.get(el.id);
+  const hexes = el.svg.match(/#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3}\b/g) || [];
+  let sum = 0, n = 0;
+  hexes.forEach(h=>{
+    let f = h.slice(1);
+    if(f.length === 3) f = f.split('').map(c=>c+c).join('');
+    const v = parseInt(f,16);
+    sum += (0.299*((v>>16)&255) + 0.587*((v>>8)&255) + 0.114*(v&255)) / 255;
+    n++;
+  });
+  const lum = n ? sum/n : 0.5;
+  _lumCache.set(el.id, lum);
+  return lum;
+}
+
+function planDream(liked, seed, isAbstract, aspect){
+  aspect = aspect || DEF_ASPECT;
+  const st = STY();
+  const rnd = mulberry32((((seed|0)+7919) ^ (isAbstract ? 0x5BD1 : 0x2F19)) >>> 0);
+  const n = liked.length;
+  const U = 0.175;
+  const flow = makeFlow(rnd);
+
+  /* 底色上的大色团：颜色先自己长出来，再谈画了什么。
+     另外保证有一深一浅两团 —— 拉开明暗跨度，中间调的元素才有地方站。   */
+  const blobs = [];
+  const nb = 4 + Math.floor(rnd()*3) + (n<=3 ? 1 : 0);
+  for(let i=0;i<nb;i++) blobs.push({ x:0.10+rnd()*0.80, y:0.08+rnd()*0.84,
+    r: 0.34+rnd()*0.46, c: Math.floor(rnd()*DREAM_COLS), a: 0.26+rnd()*0.30 });
+  blobs.push({ x:0.06+rnd()*0.34, y:0.08+rnd()*0.38, r:0.50+rnd()*0.38, c:1, a:0.34+rnd()*0.24 }); // 深
+  blobs.push({ x:0.58+rnd()*0.36, y:0.52+rnd()*0.40, r:0.46+rnd()*0.34, c:2, a:0.30+rnd()*0.24 }); // 亮
+  blobs.push({ x:0.10+rnd()*0.80, y:0.10+rnd()*0.80, r:0.30+rnd()*0.30, c:3, a:0.20+rnd()*0.20 });
+
+  const mkStrokes = cnt => {
+    const s = [];
+    for(let i=0;i<cnt;i++) s.push({ off:(rnd()-0.5)*0.54,
+      w: 0.012 + rnd()*(isAbstract?0.15:0.095),
+      c: Math.floor(rnd()*DREAM_COLS),
+      a: 0.05 + rnd()*(isAbstract?0.21:0.16) });
+    return s;
+  };
+  const strokes = mkStrokes(st.simple ? (isAbstract?9:5) : (isAbstract?16:11));
+  const overStrokes = mkStrokes(st.simple ? 2 : (isAbstract?7:4));
+
+  const items = [], echoes = [], motes = [];
+  const order = liked.slice().sort((a,b)=> b.s - a.s);   // 大件承担构图，先安排
+  const m = order.length;
+
+  order.forEach((el,i)=>{
+    const t = clamp(m===1 ? 0.5 : 0.08 + (i/(m-1))*0.84 + (rnd()-0.5)*0.13, 0.02, 0.98);
+    const p  = bezAt(flow, t), nv = flowNorm(flow, t);
+    const off = (rnd()-0.5)*2*(isAbstract?0.40:0.29);
+    const k = rnd();
+    // 下限不能太低：飞鸟、雨、水母这类细笔画元素画小了，细部会糊成一团
+    // 童真风格把元素整体放大一档：孩子看得清，画面也更像绘本
+    const sc = (isAbstract ? 0.46 + Math.pow(k,1.6)*2.5 : 0.80 + Math.pow(k,2.0)*1.55) * st.scale;
+    const hero = (i === 0 && n >= 3 && rnd() < 0.5);      // 最大的一件有时当主角，大到出血
+    let size = U * el.s * sc * (hero ? 1.7 : 1);
+    size = Math.min(size, isAbstract ? 1.15 : 0.95);      // 再大就只剩一片颜色，反而不像它了
+    // 只有够深的元素才用正片叠底做颜料叠色；浅色元素叠上去会直接消失
+    const lum = elemLum(el);
+    const blend = (lum < 0.58 && rnd() < (isAbstract ? 0.42 : 0.16)) ? 'multiply' : 'source-over';
+    items.push({
+      el: el, size: size, wf: el.w || 1, hero: hero,
+      // 元素的中心落在流上；中心被夹在画内，保证任何一件都至少露出大半
+      cx: clamp(p.x + nv.x*off, 0.06, 0.94),
+      by: clamp(p.y + nv.y*off, 0.06, 0.94) + size*0.5,
+      rot: (rnd()-0.5)*(isAbstract?86:46) + (rnd()<0.07 ? 180 : 0),
+      alpha: isAbstract ? 0.26+rnd()*0.46 : 0.66+rnd()*0.34,
+      blend: blend,
+      veil: rnd() < (isAbstract ? 0.80 : st.veil),
+      veilC: Math.floor(rnd()*4), layer: el.layer
+    });
+  });
+
+  /* 回声：把某个元素在水里/天上再响几次，尺寸和浓度递减 —— 梦的重复感 */
+  if(n >= 2){
+    const ne = isAbstract ? 3 : 2;
+    for(let e=0;e<ne;e++){
+      const src = liked[Math.floor(rnd()*n)];
+      const reps = 2 + Math.floor(rnd()*2);
+      for(let j=0;j<reps;j++){
+        const t = 0.06+rnd()*0.88, p = bezAt(flow,t);
+        const esz = U*src.s*(0.34 - j*0.08)*(0.7+rnd()*0.6);
+        echoes.push({ el: src, wf: src.w||1, size: esz,
+          cx: clamp(p.x + (rnd()-0.5)*0.54, 0.02, 0.98),
+          by: clamp(p.y + (rnd()-0.5)*0.54, 0.02, 0.98) + esz*0.5,
+          rot: (rnd()-0.5)*80, alpha: 0.14+rnd()*0.24,
+          blend:'source-over', veil:true, veilC:Math.floor(rnd()*4), layer:'echo' });
+      }
+    }
+  }
+
+  /* 飘散的微粒：让画面有空气，而不是一块板 */
+  if(n >= 1){
+    const nm = isAbstract ? 26 : 15;
+    for(let i=0;i<nm;i++){
+      const src = liked[Math.floor(rnd()*n)];
+      const msz = U*src.s*(0.09+rnd()*0.13);
+      motes.push({ el: src, wf: src.w||1, size: msz,
+        cx: 0.02+rnd()*0.96, by: 0.02+rnd()*0.96 + msz*0.5,
+        rot:(rnd()-0.5)*140, alpha: 0.09+rnd()*0.20,
+        blend:'source-over', veil:false, veilC:0, layer:'mote' });
+    }
+  }
+
+  return { mode: isAbstract ? 'abstract' : 'dream', isAbstract: !!isAbstract, aspect: aspect,
+           flow: flow, blobs: blobs, strokes: strokes, overStrokes: overStrokes,
+           items: items, echoes: echoes, motes: motes,
+           sun: items.find(p => p.el.id==='sun' || p.el.id==='moon') || null,
+           hasWater: false, boost: 1, horizon: null };
+}
+
+/* 统一入口：写实 / 梦幻 / 抽象 */
+function buildPlan(liked, seed, mode, aspect){
+  mode = mode || CFG.mode || 'dream';
+  if(mode === 'real') return planArt(liked, seed, aspect);
+  return planDream(liked, seed, mode === 'abstract', aspect);
+}
+
+/* ── 远山剪影 ────────────────────────────────────────────────── */
+function ridge(ctx, W, baseY, amp, rnd){
+  const n = 4 + Math.floor(rnd()*4);
+  const pts = [];
+  for(let i=0;i<=n;i++) pts.push({ x: W*i/n, y: baseY - (0.30 + rnd()*0.70) * baseY * amp });
+  ctx.beginPath(); ctx.moveTo(0, baseY);
+  ctx.lineTo(pts[0].x, pts[0].y);
+  for(let i=0;i<n;i++){
+    const a=pts[i], b=pts[i+1];
+    ctx.quadraticCurveTo(a.x, a.y, (a.x+b.x)/2, (a.y+b.y)/2);
+  }
+  ctx.lineTo(W, pts[n].y); ctx.lineTo(W, baseY); ctx.closePath(); ctx.fill();
+}
+
+/* ── 横向干笔触：把平涂的渐变压成「画出来」的 ───────────────── */
+function brushBands(ctx, W, y0, y1, cols, rnd, count){
+  const h = y1 - y0;
+  for(let i=0;i<count;i++){
+    const t = i/Math.max(1,count-1);
+    ctx.globalAlpha = 0.045 + rnd()*0.06;
+    ctx.fillStyle = cols[Math.floor(rnd()*cols.length)];
+    const bh = (h/count) * (0.7 + rnd()*1.5);
+    ctx.fillRect(W*(rnd()*0.9 - 0.15), y0 + h*t, W*(0.20 + rnd()*0.55), bh);
+  }
+  ctx.globalAlpha = 1;
+}
+
+/* ── 署名条与手印：两种构图共用，标注口径不会分叉 ───────────── */
+
+/* ── 抠白底：SD 出不了透明通道，所以让它画在纯白底上，再从四边洪水填充挖掉 ──
+   只从边界往里填，物体内部同色的地方不会被误挖。最后再消一圈白边。 */
+function cutWhiteBackground(img, size){
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = size;
+  const c = cv.getContext('2d');
+  try{ c.drawImage(img, 0, 0, size, size); }catch(e){ return null; }
+  let im;
+  try{ im = c.getImageData(0, 0, size, size); }catch(e){ return null; }
+  const d = im.data, N = size*size;
+  // 四角平均色当作背景色
+  let br=0, bg=0, bb=0;
+  [[0,0],[size-1,0],[0,size-1],[size-1,size-1]].forEach(function(p){
+    const i=(p[1]*size+p[0])*4; br+=d[i]; bg+=d[i+1]; bb+=d[i+2]; });
+  br/=4; bg/=4; bb/=4;
+  const TOL = 150;                                  // 三通道差的合计阈值
+  const near = function(i){
+    return Math.abs(d[i]-br) + Math.abs(d[i+1]-bg) + Math.abs(d[i+2]-bb) < TOL; };
+  const cut = new Uint8Array(N);
+  const st = [];
+  for(let x=0;x<size;x++){ st.push(x,0, x,size-1); }
+  for(let y=0;y<size;y++){ st.push(0,y, size-1,y); }
+  while(st.length){
+    const y = st.pop(), x = st.pop();
+    if(x<0||y<0||x>=size||y>=size) continue;
+    const j = y*size + x;
+    if(cut[j]) continue;
+    if(!near(j*4)) continue;
+    cut[j] = 1;
+    st.push(x+1,y, x-1,y, x,y+1, x,y-1);
+  }
+  let kept = 0;
+  for(let j=0;j<N;j++){ if(cut[j]) d[j*4+3] = 0; else kept++; }
+  const ratio = kept / N;
+  if(ratio < 0.03 || ratio > 0.95) return null;     // 抠得不合理就放弃，交给调用方报错
+  // 消白边：紧挨着透明区的像素，越接近背景色就越透明
+  for(let y=1;y<size-1;y++) for(let x=1;x<size-1;x++){
+    const j = y*size + x;
+    if(cut[j]) continue;
+    if(!(cut[j-1]||cut[j+1]||cut[j-size]||cut[j+size])) continue;
+    const i = j*4;
+    const dist = Math.abs(d[i]-br) + Math.abs(d[i+1]-bg) + Math.abs(d[i+2]-bb);
+    d[i+3] = Math.round(d[i+3] * Math.min(1, dist/TOL));
+  }
+  c.putImageData(im, 0, 0);
+  return cv.toDataURL('image/png');
+}
+
+/* ── 童真的白描边 ──────────────────────────────────────────────
+   把元素自身画成一张纯白剪影（缓存住），沿着八个方向各印一遍，
+   再压上原图 —— 得到一圈像贴纸/绘本那样的白边。照片不加，加了会变成白方块。 */
+const silCache = new Map();
+function clearImgCaches(){ imgCache.clear(); silCache.clear(); }
+function getSil(el, px){
+  const k = px + '|' + el.id + '|' + photoVer;
+  if(silCache.has(k)) return silCache.get(k);
+  const rec = getImg(el, px);
+  if(!rec.ready || rec.isPhoto) return null;
+  if(silCache.size > 120){
+    let i = 0;
+    for(const key of silCache.keys()){ if(i++ >= 40) break; silCache.delete(key); }
+  }
+  const c = document.createElement('canvas'); c.width = c.height = px;
+  const x = c.getContext('2d');
+  try{ x.drawImage(rec.im, 0, 0, px, px); }catch(e){ return null; }
+  x.globalCompositeOperation = 'source-in';
+  x.fillStyle = '#FFFCF2';
+  x.fillRect(0, 0, px, px);
+  silCache.set(k, c);
+  return c;
+}
+function drawOutline(ctx, el, px, dw, dh){
+  if(!STY().outline) return;
+  const sil = getSil(el, px);
+  if(!sil) return;
+  const d = Math.max(2, Math.min(dw, dh) * 0.024);
+  const dirs = [[-1,0],[1,0],[0,-1],[0,1],[-0.71,-0.71],[0.71,-0.71],[-0.71,0.71],[0.71,0.71]];
+  for(let i=0;i<dirs.length;i++){
+    ctx.save();
+    ctx.globalAlpha *= 0.94;
+    ctx.drawImage(sil, -dw/2 + dirs[i][0]*d, -dh/2 + dirs[i][1]*d, dw, dh);
+    ctx.restore();
+  }
+}
+/* 童真风格的颜色更亮一点 */
+function paintSaturation(ctx, W, H){
+  const st = STY();
+  if(st.sat <= 1.02) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'saturation';
+  if(ctx.globalCompositeOperation !== 'saturation'){ ctx.restore(); return; }
+  ctx.globalAlpha = Math.min(0.40, (st.sat - 1) * 1.05);
+  ctx.fillStyle = '#FF3D7F';
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+}
+
+/* ── 收尾：暗角与画布经纬，三条渲染路径共用 ─────────────────── */
+function paintVignette(ctx, W, H, pal, a){
+  ctx.save(); ctx.globalCompositeOperation = 'multiply';
+  const vg = ctx.createRadialGradient(W*0.5, H*0.47, Math.min(W,H)*0.24,
+                                      W*0.5, H*0.5, Math.max(W,H)*0.80);
+  vg.addColorStop(0, 'rgba(0,0,0,0)');
+  vg.addColorStop(1, 'rgba(40,26,16,' + (a==null?0.36:a) + ')');
+  ctx.fillStyle = vg; ctx.fillRect(0,0,W,H); ctx.restore();
+}
+function paintWeave(ctx, W, H, gradOK){
+  ctx.save();
+  ctx.globalCompositeOperation = gradOK ? 'overlay' : 'source-over';
+  ctx.globalAlpha = 0.15;
+  for(let i=0;i<60;i++){
+    ctx.fillStyle = i%2 ? 'rgba(255,255,255,0.5)' : 'rgba(90,70,50,0.5)';
+    ctx.fillRect(0, Math.round(H*i/60), W, 1);
+  }
+  ctx.restore();
+}
+function softLightOK(ctx){
+  try{
+    ctx.globalCompositeOperation = 'soft-light';
+    const ok = ctx.globalCompositeOperation === 'soft-light';
+    ctx.globalCompositeOperation = 'source-over';
+    return ok;
+  }catch(e){ return false; }
+}
+
+/* ── 主绘制：按构图方式分流 ─────────────────────────────────── */
+async function drawArt(canvas, plan, pal, opts){
+  if(opts && opts.fullImg) return drawFull(canvas, pal, opts);   // SD 重画过的整幅
+  if(plan && plan.mode) return drawDream(canvas, plan, pal, opts);
+  return drawReal(canvas, plan, pal, opts);
+}
+
+/* ── 整幅融合：SD 已经把学员的构图整体重画过一遍 ─────────────── */
+/* 把一张「整幅」的图收尾成作品：铺满 → 配色分级 → 提饱和 → 暗角 → 经纬。
+   整幅融合和整幅 AI 生成走的是同一条路，只是那张图从哪来不同。 */
+function finishFromImage(cv, img, pal){
+  const W = cv.width, H = cv.height;
+  const ctx = cv.getContext('2d');
+  const gradOK = softLightOK(ctx);
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.clearRect(0,0,W,H);
+  try{ drawCover(ctx, img, 0, 0, W, H); }
+  catch(e){ ctx.fillStyle = pal.sky[1]; ctx.fillRect(0,0,W,H); }
+  if(gradOK){                                  // 分级力度比本地合成轻，免得把模型的笔触洗掉
+    ctx.save(); ctx.globalCompositeOperation = 'soft-light';
+    const cg = ctx.createLinearGradient(0, 0, W*0.42, H);
+    cg.addColorStop(0,   hex2rgba(pal.sky[0], 0.34));
+    cg.addColorStop(0.5, hex2rgba(pal.grade,  0.26));
+    cg.addColorStop(1,   hex2rgba(pal.ground[1], 0.34));
+    ctx.fillStyle = cg; ctx.fillRect(0,0,W,H); ctx.restore();
+  }
+  paintSaturation(ctx, W, H);
+  paintVignette(ctx, W, H, pal, 0.30);
+  paintWeave(ctx, W, H, gradOK);
+  return cv;
+}
+async function drawFull(canvas, pal, opts){
+  opts = opts || {};
+  finishFromImage(canvas, opts.fullImg, pal);
+  const ctx = canvas.getContext('2d');
+}
+
+/* ── 写实版 ──────────────────────────────────────────────────── */
+async function drawReal(canvas, plan, pal, opts){
+  opts = opts || {};
+  const W = canvas.width, H = canvas.height;
+  const ctx = canvas.getContext('2d');
+  const rnd = mulberry32((opts.seed|0) ^ 0x9e37);
+  const HZ  = H * (plan.horizon != null ? plan.horizon : HORIZON_F);
+  const shoreY = H * (plan.waterline != null ? plan.waterline : 0.79);
+  const gradOK = (()=>{ try{ ctx.globalCompositeOperation='soft-light';
+    const ok = ctx.globalCompositeOperation==='soft-light';
+    ctx.globalCompositeOperation='source-over'; return ok; }catch(e){ return false; } })();
+
+  await ensureImgs(plan, H);
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.clearRect(0,0,W,H);
+
+  /* 1. 天空 */
+  let g = ctx.createLinearGradient(0,0,0,HZ);
+  g.addColorStop(0, pal.sky[0]); g.addColorStop(0.55, pal.sky[1]); g.addColorStop(1, pal.sky[2]);
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,HZ);
+
+  /* 2. AI 背景层（只覆盖天空；然后用地平线色把它渐隐回天空，融成一体）*/
+  if(opts.aiImg){
+    try{
+      ctx.save();
+      drawCover(ctx, opts.aiImg, 0, 0, W, HZ*1.02);
+      ctx.restore();
+      const blend = ctx.createLinearGradient(0, HZ*0.24, 0, HZ*1.02);
+      blend.addColorStop(0, hex2rgba(pal.sky[1], 0));
+      blend.addColorStop(1, hex2rgba(pal.sky[2], 0.94));
+      ctx.fillStyle = blend; ctx.fillRect(0, HZ*0.24, W, HZ*0.78);
+    }catch(e){ /* 图坏了就当没有 */ }
+  }
+
+  /* 3. 天空笔触（在 AI 层之上 —— 这是「配色」，不是重绘） */
+  brushBands(ctx, W, 0, HZ, [pal.sky[0], pal.sky[1], pal.sky[2]], rnd, 40);
+
+  /* 4. 日/月的光晕，压在所有东西后面 */
+  if(plan.sun){
+    const sx = plan.sun.cx*W, sy = plan.sun.by*H - plan.sun.size*H*0.5;
+    const rr = plan.sun.size*H*1.9;
+    const gl = ctx.createRadialGradient(sx, sy, 0, sx, sy, rr);
+    gl.addColorStop(0,   hex2rgba(pal.glow, 0.80));
+    gl.addColorStop(0.35,hex2rgba(pal.glow, 0.28));
+    gl.addColorStop(1,   hex2rgba(pal.glow, 0));
+    ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(sx, sy, rr, 0, Math.PI*2); ctx.fill();
+  }
+
+  /* 5. 远山两层 */
+  ctx.save();
+  ctx.globalAlpha = 0.50; ctx.fillStyle = pal.hillFar;  ridge(ctx, W, HZ, 0.085, rnd);
+  ctx.globalAlpha = 0.80; ctx.fillStyle = pal.hillNear; ridge(ctx, W, HZ, 0.055, rnd);
+  ctx.restore();
+
+  /* 6. 陆地 / 水面 */
+  const landBottom = plan.hasWater ? shoreY : H;
+  g = ctx.createLinearGradient(0, HZ, 0, landBottom);
+  g.addColorStop(0, pal.ground[0]); g.addColorStop(1, pal.ground[1]);
+  ctx.fillStyle = g; ctx.fillRect(0, HZ, W, landBottom - HZ);
+  ctx.save(); brushBands(ctx, W, HZ, landBottom, [pal.ground[0], pal.ground[1]], rnd, 26); ctx.restore();
+
+  if(plan.hasWater){
+    g = ctx.createLinearGradient(0, shoreY, 0, H);
+    g.addColorStop(0, pal.water[0]); g.addColorStop(1, pal.water[1]);
+    ctx.fillStyle = g; ctx.fillRect(0, shoreY, W, H - shoreY);
+    /* 水面倒影与横向波纹 */
+    const ref = ctx.createLinearGradient(0, shoreY, 0, H*0.90);
+    ref.addColorStop(0, hex2rgba(pal.sky[0], 0.42)); ref.addColorStop(1, hex2rgba(pal.sky[0], 0));
+    ctx.fillStyle = ref; ctx.fillRect(0, shoreY, W, H*0.90 - shoreY);
+    ctx.save();
+    for(let i=0;i<34;i++){
+      ctx.globalAlpha = 0.05 + rnd()*0.09;
+      ctx.fillStyle = (rnd()<0.55) ? pal.sky[0] : pal.water[1];
+      ctx.fillRect(W*(rnd()*1.1-0.05), shoreY + (H-shoreY)*rnd(), W*(0.06+rnd()*0.30), 1.5 + rnd()*4);
+    }
+    ctx.restore();
+    /* 岸线 */
+    ctx.save(); ctx.globalAlpha = 0.55; ctx.fillStyle = pal.ground[0];
+    ctx.beginPath(); ctx.moveTo(0, shoreY);
+    const seg = 7;
+    for(let i=0;i<seg;i++){
+      const x0 = W*i/seg, x1 = W*(i+1)/seg;
+      ctx.quadraticCurveTo(x0, shoreY + (rnd()-0.5)*H*0.02, (x0+x1)/2, shoreY + (rnd()-0.5)*H*0.014);
+    }
+    ctx.lineTo(W, shoreY-H*0.03); ctx.lineTo(W, shoreY-H*0.05); ctx.lineTo(0, shoreY-H*0.05);
+    ctx.closePath(); ctx.fill(); ctx.restore();
+  }
+
+  /* 7. 元素：按 天空 → 中景 → 水面 → 地面 的纵深顺序 */
+  ['sky','mid','water','ground'].forEach(layer=>{
+    plan.place.filter(p=>p.layer===layer).forEach(p=>{
+      const rec = getImg(p.el, pxFor(p, H));
+      if(!rec || !rec.ready) return;
+      const dh = p.size * H, dw = dh * p.wf;
+      const dx = p.cx*W - dw/2, dy = p.by*H - dh;
+      try{
+        ctx.save();
+        ctx.translate(dx + dw/2, dy + dh/2);
+        if(p.rot) ctx.rotate(p.rot * Math.PI/180);
+        drawOutline(ctx, p.el, pxFor(p, H), dw, dh);
+        blitElement(ctx, rec, dw, dh);
+        ctx.restore();
+      }catch(e){ try{ ctx.restore(); }catch(e2){} }
+    });
+  });
+
+  /* 8. 色彩分级：一层 soft-light，把学员挑的颜色统一到整幅画上 */
+  if(gradOK){
+    ctx.save();
+    ctx.globalCompositeOperation = 'soft-light';
+    const cg = ctx.createLinearGradient(0,0,0,H);
+    cg.addColorStop(0,   hex2rgba(pal.sky[0], 0.55));
+    cg.addColorStop(0.55,hex2rgba(pal.grade, 0.42));
+    cg.addColorStop(1,   hex2rgba(pal.ground[1], 0.55));
+    ctx.fillStyle = cg; ctx.fillRect(0,0,W,H);
+    ctx.restore();
+  }
+
+  /* 9. 暗角 + 画布经纬 */
+  paintSaturation(ctx, W, H);
+  paintVignette(ctx, W, H, pal, 0.34);
+  paintWeave(ctx, W, H, gradOK);
+
+  /* 10. 署名条（方案红线 2：AI 参与的部分必须如实标注） */
+  /* 11. 手印 */
+}
+
+/* ── 意识流版：梦幻 / 抽象 ──────────────────────────────────── */
+async function drawDream(canvas, plan, pal, opts){
+  opts = opts || {};
+  const W = canvas.width, H = canvas.height;
+  const ctx = canvas.getContext('2d');
+  const rnd = mulberry32((opts.seed|0) ^ 0x77AA);
+  const abs = !!plan.isAbstract;
+  const gradOK = (()=>{ try{ ctx.globalCompositeOperation='soft-light';
+    const ok = ctx.globalCompositeOperation==='soft-light';
+    ctx.globalCompositeOperation='source-over'; return ok; }catch(e){ return false; } })();
+
+  await ensureImgs(plan, H);
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.clearRect(0,0,W,H);
+
+  /* 1. 底色：没有地平线。颜色是斜着淌下来的，不是天地分开的 */
+  let g = ctx.createLinearGradient(0, 0, W*0.28, H);
+  g.addColorStop(0,    pal.sky[0]);
+  g.addColorStop(0.40, pal.sky[1]);
+  g.addColorStop(0.74, pal.ground[0]);
+  g.addColorStop(1,    pal.ground[1]);
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+
+  /* 2. 大色团：画面先有颜色，再有东西 */
+  plan.blobs.forEach(b=>{
+    const cx=b.x*W, cy=b.y*H, r=b.r*Math.max(W,H);
+    const col = [pal.sky[0], pal.sky[2], pal.glow, pal.ground[0], pal.water[0]][b.c];
+    const bg = ctx.createRadialGradient(cx,cy,0,cx,cy,r);
+    bg.addColorStop(0,   hex2rgba(col, b.a));
+    bg.addColorStop(0.58,hex2rgba(col, b.a*0.42));
+    bg.addColorStop(1,   hex2rgba(col, 0));
+    ctx.fillStyle=bg; ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.fill();
+  });
+
+  /* 3. AI 层：整幅铺底，再用学员挑的颜色洗回来 —— 颜色仍然由学员决定。
+        但洗的力度要让一步：没有 AI 时这层负责造出整个背景，有了 AI 之后
+        背景是 SD 画的，洗太狠就等于把 SD 白调了一次。                    */
+  if(opts.aiImg){
+    try{
+      ctx.save(); ctx.globalAlpha = abs ? 0.76 : 0.88;
+      drawCover(ctx, opts.aiImg, 0, 0, W, H);
+      ctx.restore();
+      const wk = 0.60;                                  // AI 在场时配色只做调和，不做覆盖
+      const wash = ctx.createLinearGradient(0,0,W*0.32,H);
+      wash.addColorStop(0,   hex2rgba(pal.sky[1], 0.42*wk));
+      wash.addColorStop(0.52,hex2rgba(pal.glow,  0.20*wk));
+      wash.addColorStop(1,   hex2rgba(pal.ground[0], 0.48*wk));
+      ctx.fillStyle = wash; ctx.fillRect(0,0,W,H);
+    }catch(e){}
+  }
+
+  /* 4. 沿流线的笔触 —— 这是「流」 */
+  const SWATCH = [pal.sky[0], pal.sky[2], pal.glow, pal.ground[0], pal.water[0]];
+  ctx.save(); ctx.lineCap='round';
+  plan.strokes.forEach(s=>{
+    flowPath(ctx, plan.flow, s.off, W, H);
+    ctx.lineWidth = s.w*H;
+    ctx.strokeStyle = hex2rgba(SWATCH[s.c], s.a);
+    ctx.stroke();
+  });
+  ctx.restore();
+
+  /* 5. 日/月的光晕 */
+  if(plan.sun){
+    const cx=plan.sun.cx*W, cy=plan.sun.by*H, rr=Math.max(W,H)*0.42;
+    const gl=ctx.createRadialGradient(cx,cy,0,cx,cy,rr);
+    gl.addColorStop(0,   hex2rgba(pal.glow, 0.70));
+    gl.addColorStop(0.38,hex2rgba(pal.glow, 0.20));
+    gl.addColorStop(1,   hex2rgba(pal.glow, 0));
+    ctx.fillStyle=gl; ctx.beginPath(); ctx.arc(cx,cy,rr,0,Math.PI*2); ctx.fill();
+  }
+
+  /* 6. 元素：微粒 → 回声 → 主体（大的在后，小的在上） */
+  // 底色的大致明度。某件元素的明度如果和它撞上，就给它满不透明、不化开边 ——
+  // 这是「配色」层面的判断，所以放在绘制时做，同一份构图换颜色也能自适应。
+  const midL = (hexLum(pal.sky[1]) + hexLum(pal.ground[0])) / 2;
+  const drawOne = p => {
+    if(!(p.alpha > 0.01)) return;                 // 完全不画时，连晕也不该留下
+    const rec = getImg(p.el, pxFor(p, H));
+    if(!rec || !rec.ready) return;
+    const dh = p.size*H, dw = dh*(p.wf||1);
+    const dx = p.cx*W - dw/2, dy = p.by*H - dh;
+    const collide = p.layer !== 'mote' && Math.abs(elemLum(p.el) - midL) < 0.11;
+    const alpha = (collide && !abs) ? Math.max(p.alpha, 0.92) : p.alpha;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.globalCompositeOperation = p.blend || 'source-over';
+    ctx.translate(dx+dw/2, dy+dh/2);
+    if(p.rot) ctx.rotate(p.rot*Math.PI/180);
+    if(p.layer !== 'mote' && alpha > 0.35) drawOutline(ctx, p.el, pxFor(p, H), dw, dh);
+    try{ blitElement(ctx, rec, dw, dh); }catch(e){}
+    ctx.restore();
+    if(p.veil && !collide){
+      // 边缘化开：一圈同色涨出去，把硬边吃掉，元素像是从颜色里长出来的
+      const col = [pal.sky[0], pal.glow, pal.sky[2], pal.ground[0]][p.veilC|0];
+      const cx=p.cx*W, cy=p.by*H - p.size*H*0.5, r=p.size*H*1.18;
+      const vg=ctx.createRadialGradient(cx,cy,r*0.34,cx,cy,r);
+      const a0 = abs ? 0.52 : STY().veilA;
+      vg.addColorStop(0,   hex2rgba(col, 0));
+      vg.addColorStop(0.60,hex2rgba(col, a0*0.40));
+      vg.addColorStop(1,   hex2rgba(col, 0));
+      ctx.fillStyle=vg; ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.fill();
+    }
+  };
+  plan.motes.forEach(drawOne);
+  plan.echoes.forEach(drawOne);
+  plan.items.slice().sort((a,b)=> b.size - a.size).forEach(drawOne);
+
+  /* 7. 压在最上面再走几笔，像颜料还在往下淌 */
+  ctx.save(); ctx.lineCap='round';
+  plan.overStrokes.forEach(s=>{
+    flowPath(ctx, plan.flow, s.off, W, H);
+    ctx.lineWidth = s.w*H;
+    ctx.strokeStyle = hex2rgba([pal.glow, pal.sky[0], pal.ground[1]][s.c % 3], s.a);
+    ctx.stroke();
+  });
+  ctx.restore();
+
+  /* 8. 色彩分级 */
+  if(gradOK){
+    ctx.save(); ctx.globalCompositeOperation='soft-light';
+    const cg=ctx.createLinearGradient(0,0,W*0.42,H);
+    cg.addColorStop(0,  hex2rgba(pal.sky[0], 0.50));
+    cg.addColorStop(0.5,hex2rgba(pal.grade,  0.40));
+    cg.addColorStop(1,  hex2rgba(pal.ground[1], 0.50));
+    ctx.fillStyle=cg; ctx.fillRect(0,0,W,H); ctx.restore();
+  }
+
+  /* 9. 暗角 + 画布经纬 */
+  paintSaturation(ctx, W, H);
+  paintVignette(ctx, W, H, pal, 0.36);
+  paintWeave(ctx, W, H, gradOK);
+
+  /* 10. 署名条 */
+  /* 11. 手印 */
+}
+
+/* ══════════════════════════════════════════════════════════════
+   交互层
+   ══════════════════════════════════════════════════════════════ */
+const $  = s => document.querySelector(s);
+const $$ = s => Array.prototype.slice.call(document.querySelectorAll(s));
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+const PREV_W = 900, PREV_H = 675;
+const ART_W  = 1600, ART_H = 1200;
+
+/* ── 老师设置（存在本机，换 iPad 不会带上，这符合「不把学员数据带走」）── */
+const DEFAULTS = {
+  name:'', count:10, voice:true, locks:[], workNo:1, mode:'dream',
+  /* ── Stable Diffusion ──
+     aiBase 默认留空：必须由老师填自己那台机器的地址，不要内置任何第三方服务。
+     这也是有意的——内置一个别人的地址，等于替对方承担流量和故障。 */
+  ai:true, aiProvider:'siliconflow', aiBase:'', aiModel:'Qwen/Qwen-Image',
+  /* 老师提供的硅基流动 Key。注意：写进文件就等于随文件走 ——
+     这个 HTML 传给谁，谁就能用这份额度。要分发到多台设备时请改用本地 SD，或一台一个 Key。 */
+  style:'child',
+  aiExtra:'',
+  aiSteps:28, aiCfg:6.5, aiSampler:'DPM++ 2M Karras', aiSize:1,
+  /* SD 的主要职责是「按词条逐张生成元素图」，不是画背景。
+     背景默认仍由本地程序生成——背景是氛围，元素才是学员选的东西。 */
+  bgMode:'scene',         // 'scene' 整幅由 AI 生成（默认）｜ 'full' 照构图重画 ｜ 'sd' AI背景+元素叠加 ｜ 'local' 全部本地
+  aiStrength:0.52,        // 整幅融合时的重绘幅度
+  artFrom:{}, sdArt:[],   // 元素图来源（'sd' / 'photo'）与 SD 生成过的元素 id
+  aiTimeout:120,
+  photos:{}, marks:[],
+  aiUrlTpl:'{base}?prompt={prompt}&width={width}&height={height}&seed={seed}'
+};
+const CFG_VER = 4;          // 每次改了默认值就 +1，用来把老配置迁过来
+let CFG = Object.assign({}, DEFAULTS);
+function loadCfg(){
+  try{
+    const r = localStorage.getItem('hbzw.cfg');
+    if(!r) return;
+    const j = JSON.parse(r) || {};
+    Object.assign(CFG, j);
+    /* 这里有个坑，踩过一次：老版本的 aiKey 默认是空字符串，
+       只要老师点过任何一个设置开关，saveCfg() 就会把这个空 Key 存进浏览器。
+       之后新版把 Key 内置进文件，启动时又被本机存的空值盖掉 ——
+       文件里明明有 Key，程序用的却是空的。所以升级时要把内置值补回来。 */
+    if(j.__v !== CFG_VER){
+      const preKey = !j.aiKey;                            // 判断依据：存过 Key 就说明是新版之后的配置
+      if(preKey){
+        if(DEFAULTS.aiKey) CFG.aiKey = DEFAULTS.aiKey;
+        if(!CFG.aiBase)    CFG.aiBase = DEFAULTS.aiBase;
+        CFG.aiProvider = DEFAULTS.aiProvider;
+      }
+      // 'sd' 与 'local' 这两档已经从界面移除（都是拼贴），老配置一律迁到整幅生成
+      if(CFG.bgMode !== 'full') CFG.bgMode = 'scene';
+      CFG.__v = CFG_VER;
+      try{ localStorage.setItem('hbzw.cfg', JSON.stringify(CFG)); }catch(e){}
+    }
+  }catch(e){}
+}
+function saveCfg(){
+  try{ localStorage.setItem('hbzw.cfg', JSON.stringify(CFG)); return true; }
+  catch(e){
+    // 照片多起来可能超本机存储上限：退一步，设置照存，照片不留（提醒老师用素材包）
+    try{ localStorage.setItem('hbzw.cfg', JSON.stringify(Object.assign({}, CFG, { photos:{} }))); }catch(e2){}
+    return false;
+  }
+}
+
+/* ── 会话状态 ────────────────────────────────────────────────── */
+const S = {
+  deck: [], idx: 0, liked: [], disliked: [], palette: 0,
+  seed: (Math.random()*1e9)|0, busy: false,
+  zeroRetry: 0, skipRequested: false, usedAI: false,
+  aiImg: null, fullImg: null,
+  sdRole: 'none',                      // 正在用 SD 做什么：'elem' | 'bg' | 'full'
+  bgRole: 'local',                     // 本次背景实际怎么来的：'local' | 'sd' | 'full'
+  lastAi: null, lastAiOk: null, lastAiErr: '', lastAiMs: 0,
+  finalPlan: null
+};
+
+/* ── 语音：卡面出现时读出名字，这是给不识字学员的主要通路 ────── */
+function pickVoice(){
+  if(!('speechSynthesis' in window)) return null;
+  const vs = speechSynthesis.getVoices() || [];
+  return vs.find(v => /zh[-_]?(CN|Hans)|Chinese|普通话/i.test((v.lang||'')+(v.name||''))) || null;
+}
+if('speechSynthesis' in window && speechSynthesis.onvoiceschanged !== undefined){
+  speechSynthesis.onvoiceschanged = pickVoice;
+}
+function speak(text){
+  if(!CFG.voice || !('speechSynthesis' in window) || !text) return;
+  try{
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(String(text));
+    u.lang = 'zh-CN'; u.rate = 0.82; u.pitch = 1.0; u.volume = 1;
+    const v = pickVoice(); if(v) u.voice = v;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+
+/* ── 音效：0.5 秒内给反馈，方案第 199 行的硬要求 ─────────────── */
+let AC = null;
+function tone(freq, dur, when, type){
+  try{
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    if(AC.state === 'suspended') AC.resume();
+    const t0 = AC.currentTime + (when || 0);
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t0);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.15, t0 + 0.014);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(AC.destination); o.start(t0); o.stop(t0 + dur + 0.03);
+  }catch(e){}
+}
+const sfx = {
+  tap:   () => tone(680, .08, 0, 'triangle'),
+  yes:   () => { tone(587,.12,0,'sine'); tone(880,.20,.09,'sine'); },
+  no:    () => tone(294, .20, 0, 'sine'),
+  done:  () => { tone(523,.14,0,'sine'); tone(659,.14,.12,'sine'); tone(784,.36,.24,'sine'); },
+  stamp: () => { tone(196,.24,0,'triangle'); tone(147,.30,.05,'sine'); }
+};
+function buzz(ms){ try{ if(navigator.vibrate) navigator.vibrate(ms || 16); }catch(e){} }
+
+let toastT = null;
+function toast(msg, ms){
+  const t = $('#toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(()=>t.classList.remove('on'), ms || 2600);
+}
+
+function show(id){ $$('.screen').forEach(s => s.classList.toggle('on', s.id === id)); }
+
+/* ── 抽十个元素：分层配额，保证抽出来的东西凑得起一幅风景 ────── */
+function shuffle(a, rnd){
+  for(let i=a.length-1;i>0;i--){
+    const j = Math.floor((rnd ? rnd() : Math.random()) * (i+1));
+    const t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+function buildDeck(){
+  const N = clamp(CFG.count|0, 4, 16);
+  const locks = ELEMENTS.filter(e => CFG.locks.indexOf(e.id) !== -1);
+  const rest  = ELEMENTS.filter(e => CFG.locks.indexOf(e.id) === -1);
+  const deck  = locks.slice(0, N);
+  let need = N - deck.length;
+  if(need > 0){
+    const share = { sky:0.20, mid:0.30, ground:0.30, water:0.20 };
+    const quota = {}; let sum = 0;
+    ['sky','mid','ground','water'].forEach(k => { quota[k] = Math.round(need*share[k]); sum += quota[k]; });
+    let diff = need - sum;
+    const order = ['mid','ground','sky','water'];
+    for(let i=0; diff>0; i++, diff--) quota[order[i%4]]++;
+    for(let i=0; diff<0; i++, diff--) quota[order[(i+1)%4]] = Math.max(0, quota[order[(i+1)%4]] - 1);
+
+    const pool = { sky:[], mid:[], ground:[], water:[] };
+    rest.forEach(e => pool[e.layer].push(e));
+    Object.keys(pool).forEach(k => shuffle(pool[k]));
+    ['sky','mid','ground','water'].forEach(k => {
+      deck.push.apply(deck, pool[k].splice(0, Math.min(quota[k], pool[k].length)));
+    });
+    if(deck.length < N){                      // 某层素材不够时从别处补
+      const left = [];
+      Object.keys(pool).forEach(k => left.push.apply(left, pool[k]));
+      shuffle(left);
+      deck.push.apply(deck, left.splice(0, N - deck.length));
+    }
+  }
+  return shuffle(deck.slice(0, N));
+}
+
+/* 元素在 DOM 里怎么显示：有照片就用照片，没有就用内嵌手绘 */
+function elementArtHTML(el){
+  const ph = photoOf(el);
+  return ph ? ('<img src="' + ph + '" alt="">') : ('<svg viewBox="0 0 100 100">' + el.svg + '</svg>');
+}
+
+/* ── 屏 1：选元素 ────────────────────────────────────────────── */
+function renderPips(){
+  const box = $('#pips'); box.innerHTML = '';
+  S.deck.forEach((el, i) => {
+    const d = document.createElement('div'); d.className = 'pip';
+    if(i < S.idx) d.classList.add(S.liked.indexOf(el) !== -1 ? 'liked' : 'noped');
+    if(i === S.idx) d.classList.add('now');
+    box.appendChild(d);
+  });
+}
+function showCard(){
+  const el = S.deck[S.idx]; if(!el) return;
+  const card = $('#card');
+  card.classList.remove('flylike','flynope','enter');
+  void card.offsetWidth;
+  $('#cardArt').innerHTML = elementArtHTML(el);
+  $('#cardName').textContent = el.n;
+  card.classList.add('enter');
+  $('#undoBtn').style.visibility = S.idx > 0 ? 'visible' : 'hidden';   // 第一张没有上一张
+  renderPips();
+  speak(el.n);
+}
+function spawnHeart(){
+  const b = $('#yesBtn').getBoundingClientRect();
+  const h = document.createElement('div');
+  h.className = 'heart-fly'; h.textContent = '♥'; h.style.color = '#8CC47A';
+  h.style.left = (b.left + b.width/2) + 'px';
+  h.style.top  = (b.top  + b.height/2) + 'px';
+  document.body.appendChild(h);
+  setTimeout(()=>h.remove(), 1100);
+}
+function decide(liked){
+  if(S.busy || S.idx >= S.deck.length) return;
+  S.busy = true;
+  const el = S.deck[S.idx];
+  if(liked){ S.liked.push(el); sfx.yes(); spawnHeart(); }
+  else { S.disliked.push(el); sfx.no(); }
+  buzz(liked ? 22 : 14);
+  $('#card').classList.add(liked ? 'flylike' : 'flynope');
+  setTimeout(()=>{
+    S.busy = false; S.idx++;
+    if(S.idx >= S.deck.length) enterColor();
+    else showCard();
+  }, 420);
+}
+function stepBack(){
+  if(S.idx > 0){
+    S.idx--;
+    const el = S.deck[S.idx];
+    let i = S.liked.indexOf(el);    if(i > -1) S.liked.splice(i,1);
+    i = S.disliked.indexOf(el);     if(i > -1) S.disliked.splice(i,1);
+  }
+  showCard();
+}
+
+/* ── 屏 2：挑颜色 ────────────────────────────────────────────── */
+function buildSwatches(){
+  const box = $('#swatches'); box.innerHTML = '';
+  PALETTES.forEach((p, i) => {
+    const b = document.createElement('button');
+    b.className = 'swatch'; b.type = 'button'; b.setAttribute('aria-pressed','false');
+    b.setAttribute('aria-label', p.name + '，点一下整幅画换成这个颜色');
+    b.innerHTML = '<div class="band" style="background:linear-gradient(162deg,'+
+        p.sky[0]+' 0%,'+p.sky[1]+' 32%,'+p.glow+' 46%,'+p.hillFar+' 60%,'+p.ground[0]+' 78%,'+p.water[1]+' 100%)"></div>'+
+      '<div class="nm">'+p.name+'</div>';
+    b.addEventListener('click', async ()=>{
+      if(S.busy) return; S.busy = true;
+      S.palette = i; sfx.tap(); buzz(14);
+      $$('.swatch').forEach((x,j)=> x.setAttribute('aria-pressed', String(j === i)));
+      speak(p.name);
+      await paintPreview();
+      S.busy = false;
+    });
+    box.appendChild(b);
+  });
+}
+async function paintPreview(){
+  const cv = $('#previewCanvas');
+  cv.width = PREV_W; cv.height = PREV_H;
+  await drawArt(cv, S.finalPlan, PALETTES[S.palette], { seed: S.seed });
+}
+async function enterColor(){
+  if(S.liked.length === 0){
+    if(S.zeroRetry < 1){                      // 一个都不喜欢：温柔地再来一轮，不勉强
+      S.zeroRetry++;
+      toast('这次一个都没喜欢呀，我们再看看新的十个');
+      speak('一个都没喜欢呀。我们再看看新的十个好不好');
+      S.deck = buildDeck(); S.idx = 0; S.disliked = []; S.busy = false;
+      show('s-pick'); showCard(); return;
+    }
+    toast('没关系，我们就画一张天空');
+    speak('没关系，我们就画一张天空');
+  }
+  S.busy = false;
+  S.finalPlan = buildPlan(S.liked, S.seed);
+  $$('.swatch').forEach((x,i)=> x.setAttribute('aria-pressed', String(i === S.palette)));
+  show('s-color');
+  await paintPreview();
+  speak('选一个颜色，点一下整幅画就变了');
+}
+
+/* ── 屏 3：作画中 ────────────────────────────────────────────── */
+let loomRAF = null, skipTimer = null, aiAbort = null;
+function startLoom(){
+  const cv = $('#loomCanvas'), ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
+  const rnd = mulberry32((S.seed|0) ^ 0x51f3);
+  const pal = PALETTES[S.palette];
+  const blobs = [];
+  for(let i=0;i<10;i++){
+    blobs.push({ x: W*(0.15+0.7*rnd()), y: H*(0.12+0.76*rnd()), mx: W*(0.22+rnd()*0.42),
+                 c: [pal.sky[0],pal.sky[1],pal.sky[2],pal.ground[0],pal.water[0]][i%5],
+                 d: 0.55 + rnd()*1.5 });
+  }
+  const t0 = performance.now();
+  cancelAnimationFrame(loomRAF);
+  const loop = now => {
+    const t = (now - t0)/1000;
+    ctx.fillStyle = '#F4EFE3'; ctx.fillRect(0,0,W,H);
+    blobs.forEach((b,i)=>{
+      const grow = clamp(t*b.d - i*0.1, 0, 1);
+      const e = 1 - Math.pow(1-grow, 3);
+      const r = Math.max(1, b.mx*e);
+      const g = ctx.createRadialGradient(b.x,b.y,0,b.x,b.y,r);
+      g.addColorStop(0,   hex2rgba(b.c, .88));
+      g.addColorStop(0.55,hex2rgba(b.c, .42));
+      g.addColorStop(1,   hex2rgba(b.c, 0));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b.x,b.y,r,0,Math.PI*2); ctx.fill();
+    });
+    loomRAF = requestAnimationFrame(loop);
+  };
+  loomRAF = requestAnimationFrame(loop);
+}
+function stopLoom(){ cancelAnimationFrame(loomRAF); loomRAF = null; }
+
+/* ══════════════════════════════════════════════════════════════
+   Stable Diffusion 适配层
+
+   三种引擎，都从浏览器直连，没有中间服务器：
+     a1111  本地自建的 Automatic1111 / Forge / ComfyUI（默认）
+            不需要 API key —— 这一点很要紧：把 key 写进 HTML 等于公开，
+            谁拿到这个文件都能花你的额度。本地自建还不用花钱、不限次。
+            启动参数要带  --api --cors-allow-origins=*  ，要让 iPad 连上就再加 --listen
+     openai OpenAI 兼容接口（硅基流动 / 魔搭 等）。需要 key，且标准接口没有 img2img。
+     url    通用兜底：GET 一个地址换一张图。
+   ══════════════════════════════════════════════════════════════ */
+
+const AI_PROVIDERS = {
+  a1111: {
+    label: '本地 SD（Automatic1111 / Forge / ComfyUI）',
+    short: '本地 SD',
+    basePh: 'http://192.168.1.20:7860',
+    needKey: false, img2img: true, base: '',
+    modelPh: '留空＝用它当前加载的模型',
+    hint: '在跑 SD 的电脑上加三个启动参数：--api --cors-allow-origins=* --listen。前两个是必须的（--api 开接口，--cors-allow-origins 放行 iPad 直连），--listen 让局域网里的 iPad 能访问。地址填那台电脑的局域网 IP 加端口，例：http://192.168.1.20:7860（Windows 用 ipconfig 查 IP，Mac 用 ifconfig | grep inet）。'
+  },
+  modelscope: {
+    label: '魔搭 ModelScope（每天 2000 次免费）',
+    short: '魔搭',
+    basePh: 'https://api-inference.modelscope.cn',
+    needKey: true, img2img: true, base: 'https://api-inference.modelscope.cn',
+    modelPh: '例：Qwen/Qwen-Image',
+    hint: '魔搭现在给每天 2000 次免费出图（单模型上限 500 次），是目前最划算的一条路。要在 modelscope.cn 注册并完成实名认证，再到个人中心建一个访问令牌。它的出图是异步的：先返回任务号，再轮询结果，这个程序已经替你处理好了。'
+  },
+  siliconflow: {
+    label: '硅基流动 SiliconFlow',
+    short: '硅基流动',
+    basePh: 'https://api.siliconflow.cn',
+    needKey: true, img2img: true, base: 'https://api.siliconflow.cn',
+    modelPh: '例：Qwen/Qwen-Image 或 black-forest-labs/FLUX.1-schnell',
+    hint: '在 cloud.siliconflow.cn 注册，左侧「API 密钥」新建一个复制过来。注册会送额度，之后按量计费。注意它返回的是 images[0].url 而不是 OpenAI 那种 data[0]，这个程序已经兼容。'
+  },
+  openai: {
+    label: '通用 /v1/images/generations（其它兼容服务）',
+    short: '通用接口',
+    basePh: 'https://api.example.com',
+    needKey: true, img2img: false, base: '',
+    modelPh: '按对方文档填',
+    hint: '标准 OpenAI 图像接口没有图生图，所以这家只能用「只画背景」。地址填到 /v1 之前。'
+  },
+  url: {
+    label: '图片直链（GET 一个地址换一张图）',
+    short: '图片直链',
+    basePh: 'https://example.com/paint',
+    needKey: false, img2img: false, base: '',
+    modelPh: '',
+    hint: '通用兜底。地址里可以用 {prompt} {seed} {width} {height} 占位，会被自动替换。'
+  }
+};
+/* 各家常见的出图模型名 —— 填到「模型」那一栏，点输入框就能选，不用手打 */
+const AI_MODELS = {
+  modelscope: [
+    'black-forest-labs/FLUX.1-schnell',
+    'black-forest-labs/FLUX.1-Krea-dev',
+    'Qwen/Qwen-Image',
+    'Qwen/Qwen-Image-Edit',
+    'Tongyi-MAI/Z-Image-Turbo',
+    'stabilityai/stable-diffusion-xl-base-1.0'
+  ],
+  siliconflow: [
+    'Qwen/Qwen-Image',
+    'black-forest-labs/FLUX.1-schnell',
+    'black-forest-labs/FLUX.1-dev',
+    'Qwen/Qwen-Image-Edit'
+  ]
+};
+const AI_SIZES = [ {w:1024,h:768,label:'1024×768 · 快'}, {w:1280,h:960,label:'1280×960 · 中'},
+                   {w:1536,h:1152,label:'1536×1152 · 慢'} ];
+
+/* 画面风格。童真是默认 —— 给学员看、拿来做文创都更合适：
+   形状大、颜色亮、有白描边，像儿童绘本，不像写实风景。 */
+const STYLES = {
+  child:  { label:'童真', en:"children's picture book illustration, naive childlike drawing, " +
+              "thick wax crayon and soft watercolour, bold wobbly outlines, flat cheerful bright colours, " +
+              "no shading, no gradients, no realism, drawn by a child",
+            neg:'realistic, photorealistic, 3d render, detailed shading, sharp vector edges, ' +
+              'complex detail, adult, moody, dark',
+            scale:1.14, veil:0.18, veilA:0.18, outline:1, sat:1.28, simple:true },
+  dream:  { label:'梦幻', en:'soft painterly storybook illustration, gouache and watercolour texture, ' +
+              'gentle visible brushwork, muted harmonious palette, dreamlike',
+            neg:'', scale:1.0, veil:0.46, veilA:0.24, outline:0, sat:1.0, simple:false },
+  plain:  { label:'素净', en:'clean flat vector illustration, limited palette, simple geometric shapes, minimal detail',
+            neg:'texture, noise, grunge, busy', scale:1.0, veil:0.10, veilA:0.14, outline:0, sat:0.9, simple:true }
+};
+function STY(){ return STYLES[CFG.style] || STYLES.child; }
+
+const PAL_EN = {
+  dawn:'golden dawn light, warm amber sky',
+  clear:'bright clear blue sky, sunny day',
+  dusk:'rosy dusk sky, soft pink and violet light',
+  forest:'fresh green forest light, soft daylight',
+  sea:'deep teal sea air, cool turquoise light',
+  night:'deep indigo night sky, soft moonlight'
+};
+const SD_NEG_BASE = 'text, words, letters, numbers, watermark, signature, frame, border, ' +
+  'logo, ui, people, person, faces, portrait, crowd, ' +
+  'photo, photorealistic, 3d render, cgi, lowres, blurry, jpeg artifacts, ' +
+  'deformed, ugly, harsh shadows';
+function SD_NEG(){ const x = STY().neg; return x ? (SD_NEG_BASE + ', ' + x) : SD_NEG_BASE; }
+
+/* 整幅融合时的提示词：要的是「同一幅画」，所以强调统一笔触，别让它加新东西 */
+function buildFullPrompt(liked, palIdx){
+  const p = PALETTES[palIdx];
+  const things = liked.slice(0,10).map(e=>e.en).join(', ');
+  return [
+    'one single cohesive picture, ' + STY().en,
+    PAL_EN[p.id] || '',
+    things ? ('the scene contains ' + things) : '',
+    'keep the existing arrangement and colours, do not add new objects, do not remove anything',
+    'flat picture-book shapes, bold simple outlines, dreamlike soft composition',
+    'bright cheerful harmonious palette, even soft light'
+  ].filter(Boolean).join(', ');
+}
+/* 整幅生成：把学员挑的东西按「天空→中景→地面→水面」的纵深顺序写进一句话，
+   交给模型画成一整张画。**不叠加任何元素** —— 元素是被「画进去」的，不是贴上去的。
+   这正是「拼接感」的来源：只要元素是分开生成再合成的，就永远是贴纸。 */
+const LAYER_SEQ = ['sky','mid','ground','water'];
+function sceneItems(liked){
+  const out = [];
+  LAYER_SEQ.forEach(L => liked.filter(e => e.layer === L).forEach(e => out.push(e.en)));
+  return out;
+}
+function buildScenePrompt(liked, palIdx){
+  const p = PALETTES[palIdx];
+  const items = sceneItems(liked);
+  const n = items.length;
+  const bits = [
+    STY().en,
+    'one landscape picture containing ' + (n ? items.join(', ') : 'an open sky'),
+    PAL_EN[p.id] || '',
+    'everything painted together as one single picture, same style, same light, same brush throughout, ' +
+      'things overlapping naturally in depth, soft blended edges between everything',
+    'bright cheerful harmonious palette'
+  ].filter(Boolean);
+  if(n >= 5) bits.push('be sure to include: ' + items.join(', '));   // 元素多时模型容易漏，再说一遍
+  bits.push('no text, no words, no letters, no watermark, no signature, no frame, no border');
+  return bits.join(', ');
+}
+function SCENE_NEG(){
+  return SD_NEG() + ', collage, sticker sheet, cut-out shapes, pasted elements, scrapbook, ' +
+    'clip art, flat separated objects floating, mismatched styles, patchwork';
+}
+
+/* 元素生成的提示词与负面色：要的是一张「单个物体、纯白底」的图，
+   所以负面词里不能出现背景那套「no objects」，反而要压制场景和阴影。 */
+const ELEM_NEG = 'text, words, letters, numbers, watermark, signature, frame, border, ' +
+  'multiple objects, scenery, landscape, sky, ground, grass field, background details, ' +
+  'drop shadow, cast shadow, gradient background, textured background, ' +
+  'realistic, photo, photorealistic, 3d render, blurry, lowres, complex, busy, clutter';
+function elemGenPrompt(el){
+  return [
+    'a simple childlike drawing of ' + el.en,
+    STY().en,
+    'single subject, centred, plain flat pure white background, no scenery, no ground, no shadow, no frame',
+    'thick bold outlines, flat bright colours, simple friendly shapes'
+  ].join(', ');
+}
+
+
+function b64ToBlob(b64, mime){
+  const bin = atob(b64.replace(/^data:[^,]+,/, ''));
+  const u8 = new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) u8[i] = bin.charCodeAt(i);
+  return new Blob([u8], { type: mime || 'image/png' });
+}
+/* 把一张图填满目标矩形（裁掉多余），而不是拉扁 */
+function drawCover(ctx, im, x, y, w, h){
+  const iw = im.width || im.naturalWidth || w, ih = im.height || im.naturalHeight || h;
+  const k = Math.max(w/iw, h/ih);
+  ctx.drawImage(im, (iw - w/k)/2, (ih - h/k)/2, w/k, h/k, x, y, w, h);
+}
+async function blobToDrawable(blob){
+  if(!blob || blob.size < 512) throw new Error('返回的图片是空的');
+  if(typeof createImageBitmap === 'function'){
+    try{ return await createImageBitmap(blob); }catch(e){}
+  }
+  const u = URL.createObjectURL(blob);
+  try{
+    const im = new Image();
+    await new Promise((ok,no)=>{ im.onload = ok; im.onerror = ()=>no(new Error('解码失败')); im.src = u; });
+    return im;
+  } finally { try{ URL.revokeObjectURL(u); }catch(e){} }
+}
+
+/* 生效地址：老师没手填就用这家服务的默认地址，
+   所以选「魔搭」或「硅基流动」时只需要填 Key，不用自己找地址 */
+function effBase(){
+  const p = AI_PROVIDERS[CFG.aiProvider] || {};
+  return String(CFG.aiBase || p.base || '').replace(/\/+$/,'');
+}
+function aiReady(){
+  const p = AI_PROVIDERS[CFG.aiProvider] || {};
+  if(!CFG.ai) return false;
+  if(p.needKey && !CFG.aiKey) return false;      // 缺 Key 就干脆不调用，别去换一个注定失败的请求
+  return !!effBase();
+}
+
+/* 服务商的错误码翻成人话。硅基流动官方文档给的口径：
+   400 参数不对 ｜ 401 Key 没设对 ｜ 402 账户欠费 ｜ 403 权限不够（最常见是没实名认证）
+   429 限流 ｜ 503/504 对方负载高。这几条能覆盖绝大多数「出不了图」。 */
+const AI_ERR_HELP = {
+  400: '请求参数不对。多半是「模型」那一栏的名字写错了，或者这张图的尺寸这个模型不支持。',
+  401: 'API Key 不对。到服务商后台重新复制一次，注意有没有多余空格、有没有少字符。',
+  402: '账户欠费。生图模型通常是收费的，注册送的免费额度往往不覆盖——需要充值。',
+  403: '没有权限。服务商文档里写明：最常见的原因是「该模型需要实名认证」。到服务商后台完成实名认证再试。',
+  404: '地址或模型不存在。检查「服务地址」和「模型」两栏有没有写错。',
+  429: '触发了频率限制，等一会儿再试。',
+  503: '对方服务负载高，稍后再试。',
+  504: '对方服务超时，稍后再试。'
+};
+function explainStatus(status, body){
+  const b = String(body || '');
+  const tail = b ? ('\n\n服务端原话：' + b) : '';
+  // 几条例外要单独认：用通用话术会把老师带错方向
+  if(/bind your alibaba cloud account|绑定阿里云/i.test(b))
+    return '魔搭要求先「绑定阿里云账号并完成实名认证」才能调用 —— 这是拿到免费额度的前置条件，' +
+           '跟 Key 对不对无关。\n做法：到 modelscope.cn 登录 → 右上角头像 → 绑定阿里云 → 在阿里云完成实名认证，' +
+           '然后回来重新测。' + tail;
+  if(/invalid token|令牌|token/i.test(b) && status === 401)
+    return '令牌不对或已过期。到 modelscope.cn/my/myaccesstoken 重新复制一次（注意别带空格）。' + tail;
+  if(status === 400 && /model|模型|not exist|不存在/i.test(b))
+    return '模型名不对。魔搭要用完整的仓库名、必须带斜杠前缀，例如 Qwen/Qwen-Image；' +
+           '只写 Qwen-Image 会报这个错。' + tail;
+  if(status === 429)
+    return '触发了限流。魔搭是每天 2000 次的免费额度、每天刷新；用完了要等第二天，' +
+           '或者换一个模型、换一个账号。' + tail;
+  const h = AI_ERR_HELP[status] || ('服务返回了 HTTP ' + status + '。');
+  return h + tail;
+}
+
+/* 统一的请求封装：超时、错误信息说人话 */
+async function sdFetch(url, opts, timeoutMs, quiet){
+  const ctl = new AbortController();
+  aiAbort = ctl;
+  const timer = setTimeout(()=>{ try{ ctl.abort(); }catch(e){} }, timeoutMs);
+  const t0 = Date.now();
+  try{
+    let res;
+    try{
+      res = await fetch(url, Object.assign({ signal: ctl.signal, cache:'no-store' }, opts));
+    }catch(e){
+      if(S.skipRequested) throw new Error('已跳过');
+      const local = (CFG.aiProvider === 'a1111');
+      throw new Error(local
+        ? ('连不上本地 SD（' + (e.message||'网络错误') + '）。检查：地址对不对、SD 启动有没有加 ' +
+           '--api --cors-allow-origins=* --listen、iPad 和那台电脑在不在同一个局域网。')
+        : ('请求没能发出去（' + (e.message||'网络错误') + '）。\n' +
+           '这通常是两种原因之一：这台设备没网，或者服务商不允许网页直接调用（跨域被挡）。\n' +
+           '点下面「测试连接」，它会告诉你到底是哪一种。'));
+    }
+    if(!res.ok){
+      const body = await res.text().catch(()=> '');
+      throw new Error(explainStatus(res.status, body.slice(0,300)));
+    }
+    if(!quiet){ S.lastAiOk = true; S.lastAiMs = Date.now() - t0; S.lastAiErr = ''; }
+    return res;
+  } finally { clearTimeout(timer); aiAbort = null; }
+}
+
+/* 各家的返回格式都不一样，全都试着认一遍：
+   硅基流动  images[0].url        魔搭  output_images[0]
+   OpenAI   data[0].b64_json/url  通用  image / output
+   认不出来就把原始返回的前 200 字抛出来，方便对文档 */
+async function sdParseImage(j, timeoutMs){
+  const cand = [];
+  const push = v => { if(v) cand.push(v); };
+  if(j && Array.isArray(j.images))      j.images.forEach(x => push(typeof x === 'string' ? x : (x && (x.url || x.b64_json))));
+  if(j && Array.isArray(j.data))        j.data.forEach(x => push(typeof x === 'string' ? x : (x && (x.b64_json || x.url))));
+  if(j && Array.isArray(j.output_images)) j.output_images.forEach(push);
+  if(j && Array.isArray(j.output))      j.output.forEach(x => push(typeof x === 'string' ? x : (x && x.url)));
+  if(j) { push(j.image); push(j.output_image); push(typeof j.output === 'string' ? j.output : null); }
+
+  for(const c of cand){
+    if(typeof c !== 'string' || c.length < 16) continue;
+    if(/^https?:/i.test(c)){
+      const r = await sdFetch(c, {}, timeoutMs, true);
+      return blobToDrawable(await r.blob());
+    }
+    return blobToDrawable(b64ToBlob(c));
+  }
+  const raw = j ? JSON.stringify(j).slice(0, 200) : '(空响应)';
+  throw new Error('认不出返回里的图片。原始返回：' + raw);
+}
+function extraBody(){
+  if(!CFG.aiExtra) return {};
+  try{ return JSON.parse(CFG.aiExtra) || {}; }
+  catch(e){ throw new Error('「额外参数」不是合法 JSON：' + e.message); }
+}
+
+/* ── Automatic1111 / Forge / ComfyUI（本地）── */
+function a1111Body(prompt, seed, w, h, initB64, neg){
+  const o = {
+    prompt: prompt, negative_prompt: neg || SD_NEG(), width: w, height: h,
+    steps: clamp(CFG.aiSteps|0, 6, 80),
+    cfg_scale: clamp(CFG.aiCfg*1, 1, 20),
+    sampler_name: CFG.aiSampler || 'DPM++ 2M Karras',
+    seed: Math.abs(seed|0) % 2147483647,
+    batch_size: 1, n_iter: 1
+  };
+  if(CFG.aiModel){ o.override_settings = { sd_model_checkpoint: CFG.aiModel };
+                   o.override_settings_restore_afterwards = true; }
+  if(initB64){ o.init_images = [ initB64 ];
+               o.denoising_strength = clamp(CFG.aiStrength*1, 0.1, 0.9); o.resize_mode = 1; }
+  return Object.assign(o, extraBody());
+}
+async function sdA1111(prompt, seed, w, h, initB64, neg){
+  const base = effBase();
+  if(!base) throw new Error('还没填 SD 服务地址（老师设置里填）');
+  // 本地自建在界面上不提供 Key 输入，就不发 Authorization —— 免得把别家的 Key 顺手发给本地服务
+  const headers = { 'Content-Type':'application/json' };
+  const res = await sdFetch(base + (initB64 ? '/sdapi/v1/img2img' : '/sdapi/v1/txt2img'),
+    { method:'POST', headers, body: JSON.stringify(a1111Body(prompt, seed, w, h, initB64, neg)) },
+    (CFG.aiTimeout|0)*1000);
+  return sdParseImage(await res.json(), (CFG.aiTimeout|0)*1000);
+}
+
+/* ── 魔搭 ModelScope：异步任务，先拿 task_id 再轮询 ── */
+async function sdModelScope(prompt, seed, w, h, initB64, neg){
+  const base = effBase();
+  if(!CFG.aiKey) throw new Error('魔搭需要在 modelscope.cn 建一个访问令牌，填进 API Key');
+  const hd = { 'Content-Type':'application/json', 'Authorization':'Bearer ' + CFG.aiKey };
+  const body = Object.assign({
+    model: CFG.aiModel || 'Qwen/Qwen-Image',
+    prompt: prompt, negative_prompt: neg || SD_NEG(),
+    size: w + 'x' + h,                       // 魔搭要的是 "宽x高" 字符串，不是拆开的两个数
+    steps: clamp(CFG.aiSteps|0, 1, 100),
+    guidance: clamp(CFG.aiCfg*1, 1, 20),
+    seed: Math.abs(seed|0) % 2147483647
+  }, extraBody());
+  if(initB64) body.image_url = 'data:image/png;base64,' + initB64;   // 图生图
+
+  const res = await sdFetch(base + '/v1/images/generations',
+    { method:'POST', headers: Object.assign({}, hd, { 'X-ModelScope-Async-Mode':'true' }),
+      body: JSON.stringify(body) }, (CFG.aiTimeout|0)*1000, true);
+  const j = await res.json();
+  const taskId = j.task_id || (j.data && j.data.task_id);
+  if(!taskId) return sdParseImage(j, 60000);            // 有的模型是同步返回的
+
+  const t0 = Date.now(), limit = (CFG.aiTimeout|0)*1000;
+  while(Date.now() - t0 < limit){
+    if(S.skipRequested) throw new Error('已跳过');
+    await wait(2600);
+    const r2 = await sdFetch(base + '/v1/tasks/' + encodeURIComponent(taskId),
+      { headers: { 'Authorization':'Bearer ' + CFG.aiKey, 'X-ModelScope-Task-Type':'image_generation' } },
+      20000, true);
+    const j2 = await r2.json();
+    if(j2.task_status === 'SUCCEED'){ S.lastAiOk = true; S.lastAiMs = Date.now()-t0; S.lastAiErr='';
+                                      return sdParseImage(j2, 60000); }
+    if(j2.task_status === 'FAILED') throw new Error('魔搭出图失败：' + (j2.message || '未说明原因'));
+  }
+  throw new Error('魔搭出图超时（' + Math.round(limit/1000) + ' 秒）。可以把「超时」调大，或把生成尺寸调小。');
+}
+
+/* 硅基流动对尺寸挑得比较细：Qwen-Image 有它自己的一整套推荐值，
+   传一个不在表里的尺寸（比如 1280×960）会直接 400。按比例就近对齐。 */
+const SF_SIZES_QWEN = { '1:1':'1328x1328', '4:3':'1472x1140', '3:4':'1140x1472',
+                        '16:9':'1664x928', '9:16':'928x1664' };
+const SF_SIZES_COMMON = { '1:1':'1024x1024', '4:3':'1024x768', '3:4':'768x1024',
+                          '16:9':'1024x576', '9:16':'576x1024' };
+function sfSize(model, w, h){
+  const r = w / h;
+  const want = r > 1.7 ? '16:9' : r > 1.15 ? '4:3' : r > 0.87 ? '1:1' : r > 0.6 ? '3:4' : '9:16';
+  const table = /qwen-?image/i.test(model) ? SF_SIZES_QWEN : SF_SIZES_COMMON;
+  return table[want] || SF_SIZES_COMMON['4:3'];
+}
+
+/* ── 硅基流动：同步返回 images[0].url ── */
+async function sdSiliconFlow(prompt, seed, w, h, initB64, neg){
+  const base = effBase();
+  if(!CFG.aiKey) throw new Error('硅基流动需要 API 密钥，在 cloud.siliconflow.cn 的「API 密钥」里新建');
+  const model = CFG.aiModel || 'Qwen/Qwen-Image';
+  const body = Object.assign({
+    model: model, prompt: prompt, negative_prompt: neg || SD_NEG(),
+    image_size: sfSize(model, w, h),        // 对齐到该模型支持的尺寸（不是随便传一个）
+    seed: Math.abs(seed|0) % 9999999999,
+    batch_size: 1,
+    num_inference_steps: clamp(CFG.aiSteps|0, 1, 50)
+  }, extraBody());
+  if(CFG.aiCfg) body.guidance_scale = clamp(CFG.aiCfg*1, 0.1, 20);
+  if(initB64){
+    // 图生图要挑支持编辑的模型：Kontext 用 input_image，Qwen-Image-Edit 用 image
+    body[/kontext/i.test(model) ? 'input_image' : 'image'] = 'data:image/png;base64,' + initB64;
+  }
+  const res = await sdFetch(base + '/v1/images/generations',
+    { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + CFG.aiKey },
+      body: JSON.stringify(body) }, (CFG.aiTimeout|0)*1000);
+  return sdParseImage(await res.json(), 120000);   // 返回的是 1 小时有效的临时链接，当场取下来
+}
+
+/* ── 通用 /v1/images/generations ── */
+async function sdOpenAI(prompt, seed, w, h){
+  const base = effBase();
+  if(!base) throw new Error('还没填接口地址（老师设置里填）');
+  const headers = { 'Content-Type':'application/json' };
+  if(CFG.aiKey) headers['Authorization'] = 'Bearer ' + CFG.aiKey;
+  const body = Object.assign({
+    model: CFG.aiModel || 'stabilityai/stable-diffusion-xl-base-1.0',
+    prompt: prompt, n: 1, size: w + 'x' + h, response_format: 'b64_json'
+  }, extraBody());
+  const res = await sdFetch(base + '/v1/images/generations',
+    { method:'POST', headers, body: JSON.stringify(body) }, (CFG.aiTimeout|0)*1000);
+  return sdParseImage(await res.json(), (CFG.aiTimeout|0)*1000);
+}
+
+/* ── 通用直链 ── */
+async function sdUrl(prompt, seed, w, h){
+  const tpl = CFG.aiUrlTpl || '{base}?prompt={prompt}&width={width}&height={height}&seed={seed}';
+  const base = effBase();
+  if(!base) throw new Error('还没填图片地址（老师设置里填）');
+  const url = tpl.replace('{base}', base).replace('{prompt}', encodeURIComponent(prompt))
+    .replace('{seed}', seed).replace('{width}', w).replace('{height}', h);
+  const res = await sdFetch(url, {}, (CFG.aiTimeout|0)*1000);
+  return blobToDrawable(await res.blob());
+}
+
+/* 统一入口 */
+async function sdGenerate(prompt, seed, w, h, initB64, neg){
+  S.lastAi = { engine: CFG.aiProvider, role: S.sdRole, at: Date.now(), url: effBase() };
+  try{
+    if(CFG.aiProvider === 'modelscope')  return await sdModelScope(prompt, seed, w, h, initB64, neg);
+    if(CFG.aiProvider === 'siliconflow') return await sdSiliconFlow(prompt, seed, w, h, initB64, neg);
+    if(CFG.aiProvider === 'openai')      return await sdOpenAI(prompt, seed, w, h);
+    if(CFG.aiProvider === 'url')         return await sdUrl(prompt, seed, w, h);
+    return await sdA1111(prompt, seed, w, h, initB64, neg);
+  }catch(e){
+    S.lastAiOk = false; S.lastAiErr = e.message || String(e);
+    S.lastAi.err = S.lastAiErr;
+    throw e;
+  }
+}
+/* 测试连接：不只是「成没成」，而是把卡在哪一步说清楚。
+   关键的一招：用 no-cors 发一个不透明请求去探路 —— 它只关心网络能不能到达，
+   不管跨域。所以「能摸到服务器但正式请求失败」＝ 被 CORS 挡住；
+   「连摸都摸不到」＝ 网络或地址问题。浏览器里这两种报的错一模一样，必须这样分。 */
+async function reachable(url){
+  try{
+    await fetch(url, { mode:'no-cors', cache:'no-store', method:'GET' });
+    return true;                       // 不透明响应也算成功：网络通了
+  }catch(e){ return false; }
+}
+async function diagnose(){
+  const prov = AI_PROVIDERS[CFG.aiProvider] || {};
+  const base = effBase();
+  const L = [];
+  L.push('引擎：' + (prov.label || CFG.aiProvider));
+  L.push('地址：' + (base || '（空）'));
+  L.push('模型：' + (CFG.aiModel || '（空，会用默认）'));
+  L.push('Key：' + (CFG.aiKey ? ('已填，' + CFG.aiKey.length + ' 位，开头 ' + CFG.aiKey.slice(0,6) + '…')
+                              : '没填'));
+  if(prov.needKey && !CFG.aiKey){
+    L.push('');
+    L.push('→ 先把 API Key 填上。');
+    return { ok:false, report:L.join('\n') };
+  }
+  if(!base){
+    L.push('');
+    L.push('→ 先填服务地址。');
+    return { ok:false, report:L.join('\n') };
+  }
+
+  const canReach = await reachable(base);
+  L.push('网络能否到达该地址：' + (canReach ? '能' : '不能'));
+  if(!canReach){
+    L.push('');
+    L.push('→ 连那台服务器都摸不到，说明不是权限问题：');
+    L.push('  · 这台 iPad 有没有网？换个网页试试。');
+    L.push('  · 地址有没有写错、有没有多余空格。');
+    if(CFG.aiProvider === 'a1111') L.push('  · 本地 SD 要和 iPad 在同一个局域网，启动要加 --listen。');
+    return { ok:false, report:L.join('\n') };
+  }
+
+  try{
+    const img = await sdGenerate('a small soft colour wash, minimal', 1, 512, 512, null,
+                                 'text, watermark, signature');
+    L.push('正式出图：成功' + (S.lastAiMs ? ('（' + (S.lastAiMs/1000).toFixed(1) + ' 秒）') : ''));
+    L.push('');
+    L.push('→ 一切正常，可以去上课了。');
+    return { ok:true, report:L.join('\n') };
+  }catch(e){
+    const msg = String(e.message || e);
+    L.push('正式出图：失败');
+    L.push('');
+    L.push(msg);
+    if(/Failed to fetch/i.test(msg)){
+      L.push('');
+      L.push('网络能到、正式请求却发不出去 —— 这是被「跨域（CORS）」挡在了门外。');
+      L.push('纯网页程序绕不开这一条，只有服务商自己放开才行。三条出路：');
+      L.push('① 换一家允许网页直接调的接口（把 Key 和模型换掉再测）；');
+      L.push('② 在电脑上跑一个很小的转发脚本（见同目录的 README 说明），iPad 连它；');
+      L.push('③ 改用本地自建 SD，启动时加 --api --cors-allow-origins=* --listen。');
+    }
+    return { ok:false, report:L.join('\n') };
+  }
+}
+async function testAI(){ return diagnose(); }
+
+/* 本地先把学员的构图画出来 —— 整幅融合时这张就是交给 SD 的 init image */
+async function renderComposite(w, h){
+  const cv = document.createElement('canvas');
+  cv.width = w; cv.height = h;
+  await drawArt(cv, S.finalPlan, PALETTES[S.palette], { seed: S.seed });   // 不带署名条和手印
+  return cv;
+}
+
+async function make(){
+  show('s-making');
+  S.skipRequested = false;
+  const t0 = Date.now();
+
+  const prov = AI_PROVIDERS[CFG.aiProvider] || AI_PROVIDERS.a1111;
+  const live = aiReady();                                   // 缺 Key 或缺地址就干脆不调用
+  const bgMode  = CFG.bgMode || 'scene';
+  const wantSd  = live && bgMode !== 'local';
+  const wantFull= live && (bgMode === 'full' || bgMode === 'scene') && prov.img2img;
+  const wantScene = live && bgMode === 'scene';
+  const size = AI_SIZES[clamp(CFG.aiSize|0, 0, AI_SIZES.length-1)];
+
+  $('#dripFill').style.width = '5%';
+  $('#makingFail').classList.remove('on');
+  $('#makingFail').textContent = '';
+  $('#retryBtn').classList.remove('on');
+  $('#makingText').textContent = !wantSd ? '正在给你的画上色…'
+    : wantScene ? '正在让 AI 把你选的东西画成一幅画…'
+    : '正在让 AI 照着你的构图重画一遍…';
+  $('#makingSub').textContent = !wantSd ? '背景由本地程序生成，你选的东西都在这一幅里'
+    : wantScene ? '你选的东西会被一起画进同一张画，而不是贴上去'
+    : '你的排布和颜色会保留，笔触交给 AI';
+  startLoom();
+  speak('请稍等一下');
+
+  let pct = 5;
+  const tick = setInterval(()=>{
+    pct = Math.min(88, pct + (88 - pct)*0.05 + 0.5);
+    $('#dripFill').style.width = pct.toFixed(1) + '%';
+  }, 240);
+
+  let aiImg = null, fullImg = null, genMode = 'local', failMsg = '';
+  if(wantSd){
+    try{
+      if(wantScene){
+        // 整幅生成：出的图直接就是成品，之后再叠任何元素都会重新变成拼贴
+        S.scenePrompt = buildScenePrompt(S.liked, S.palette);
+        fullImg = await sdGenerate(S.scenePrompt, S.seed, size.w, size.h, null, SCENE_NEG());
+        genMode = 'scene';
+      }else{
+        const init = await renderComposite(size.w, size.h);     // 学员的构图，本地先画好当底
+        fullImg = await sdGenerate(buildFullPrompt(S.liked, S.palette), S.seed,
+                                   size.w, size.h, init.toDataURL('image/png').split(',')[1]);
+        genMode = 'full';
+      }
+    }catch(e){
+      failMsg = e.message || String(e);                           // 不回落 —— 见下面的说明
+    }
+  }
+  if(S.skipRequested){ aiImg = null; fullImg = null; failMsg = failMsg || '已中止'; }
+
+  clearInterval(tick); clearTimeout(skipTimer);
+  stopLoom();
+
+  /* 拿不到模型出的图，就在这里停下并说清原因。
+     这里刻意不做「退回本地拼贴」——那样屏幕上会出现一张拼贴，
+     而你分不清是「模型没接上」还是「模型就出成这样」。把退路堵掉，问题才会露出来。 */
+  if(wantSd && !aiImg && !fullImg){
+    $('#dripFill').style.width = '0%';
+    $('#makingText').textContent = '没能让模型出图';
+    $('#makingSub').textContent = '这一档必须联网出图，不会用本地拼贴顶上';
+    $('#makingFail').textContent = failMsg ||
+      '没有拿到原因。点「再试一次」，或到老师设置里点「测试连接」看具体卡在哪一步。';
+    $('#makingFail').classList.add('on');
+    $('#retryBtn').classList.add('on');
+    return;
+  }
+
+  const need = 1500 - (Date.now() - t0);
+  $('#dripFill').style.width = '100%';
+  if(need > 0) await wait(need);
+  await wait(260);
+
+  S.aiImg = aiImg;
+  S.fullImg = fullImg;
+  S.bgRole = genMode;
+  S.usedAI = !!(aiImg || fullImg);
+  await renderFinal();
+  showDone();
+}
+
+/* 文创常用三种尺寸。构图是归一化的，所以同一套选择能在三种比例上都成立，
+   不会像裁切那样把边上的东西切掉。 */
+const ART_VARIANTS = [
+  { id:'square',   w:2000, h:2000, label:'方形 · 2000×2000', use:'贴纸 · 杯垫 · 方巾 · 手机壳 · 抱枕' },
+  { id:'portrait', w:1800, h:2400, label:'竖版 · 1800×2400', use:'帆布袋 · 明信片 · T恤 · 挂画' },
+  { id:'wide',     w:2400, h:1800, label:'横版 · 2400×1800', use:'杯子环绕 · 鼠标垫 · 横幅' }
+];
+const VARIANT_ASPECT_PX = { square:[1024,1024], portrait:[768,1024], wide:[1024,768] };
+async function renderVariant(v){
+  const pal = PALETTES[S.palette];
+  // 整幅生成模式下，按这个比例让模型再画一张 —— 比把横图裁成方形好看得多
+  if(S.bgRole === 'scene' && S.scenePrompt && aiReady()){
+    try{
+      const px = VARIANT_ASPECT_PX[v.id] || [1024,768];
+      const img = await sdGenerate(S.scenePrompt, S.seed, px[0], px[1], null, SCENE_NEG());
+      const cv = document.createElement('canvas');
+      cv.width = v.w; cv.height = v.h;
+      finishFromImage(cv, img, pal);
+      const c = cv.getContext('2d');
+      return cv;
+    }catch(e){ /* 这张比例没成功，退回下面的裁切做法 */ }
+  }
+  const cv = document.createElement('canvas');
+  cv.width = v.w; cv.height = v.h;
+  const plan = buildPlan(S.liked, S.seed, CFG.mode, v.w / v.h);
+  await drawArt(cv, plan, pal,
+    { seed:S.seed, aiImg:S.aiImg, fullImg:S.fullImg });
+  return cv;
+}
+
+/* ── 屏 4：作品 ──────────────────────────────────────────────── */
+function roleTag(){
+  return S.bgRole === 'scene' ? '整幅AI生成'
+       : S.bgRole === 'full'  ? '整幅AI重绘'
+       : '本地生成';
+}
+function fileName(ext){
+  return '画布之外-第' + (CFG.workNo|0) + '件-' + S.liked.length + '个元素-' + roleTag() + '.' + ext;
+}
+function captionText(){
+  const head = '第 ' + (CFG.workNo|0) + ' 件作品 · ';
+  // 方案红线：学员是作者（要说清他选了什么）；AI 参与的部分必须标注。
+  // 姓名与手印已按老师要求去掉了，所以这里只写「学员的贡献」而不写是谁。
+  const from = CFG.artFrom || {};
+  const nSd = Object.keys(from).filter(k => from[k] === 'sd').length;
+  const nAll = Object.keys(CFG.photos || {}).length;
+  const nPhoto = Math.max(0, nAll - nSd);
+  const elemBit = (nSd && nPhoto) ? '，元素含 AI 生成与照片'
+                : nSd            ? '，元素由 AI 生成'
+                : nPhoto         ? '，元素用真实照片'
+                : '';
+  const bg = S.bgRole === 'scene' ? '整幅由 AI 生成'
+           : S.bgRole === 'full'  ? '整幅由 AI 重绘'
+           : '未联网 · 由本地程序生成';
+  if(!S.liked.length) return head + '天空练习 ｜ ' + bg;
+  return head + '选定 ' + S.liked.length + ' 个元素与配色' + elemBit + ' ｜ ' + bg;
+}
+async function renderFinal(){
+  const cv = $('#artCanvas');
+  cv.width = ART_W; cv.height = ART_H;
+  await drawArt(cv, S.finalPlan, PALETTES[S.palette],
+    { seed: S.seed, aiImg: S.aiImg, fullImg: S.fullImg,
+      caption: captionText() });
+}
+function showDone(){
+  $('#doneHeading').textContent = '这是你的第 ' + (CFG.workNo|0) + ' 件作品';
+  $('#doneSub').textContent = !S.liked.length
+    ? '这一张只画了天空。下次我们再往里放点东西'
+    : S.bgRole === 'scene' ? 'AI 把你选的东西，一起画进了同一幅画'
+    : S.bgRole === 'full'  ? 'AI 照着你的构图，重画成了一幅画'
+    : S.bgRole === 'scene' ? 'AI 把你选的东西，一起画进了同一幅画'
+    : '这一幅没有联网，是本地构图';
+  show('s-done'); sfx.done();
+  speak('这是你的第 ' + (CFG.workNo|0) + ' 件作品');
+}
+async function again(){
+  CFG.workNo = (CFG.workNo|0) + 1; saveCfg(); syncPanel();
+  S.liked = []; S.disliked = []; S.idx = 0; S.busy = false;
+  S.zeroRetry = 0; S.usedAI = false;
+  S.aiImg = null; S.fullImg = null; S.bgRole = 'local'; S.variants = null;
+  S.seed = (Math.random()*1e9)|0;
+  S.deck = buildDeck();
+  show('s-pick'); showCard();
+  speak('我们再来选十个');
+  toast('新一轮，第 ' + (CFG.workNo|0) + ' 件');
+}
+
+/* 存到相册。
+   网页没有权限直接往相册里写文件 —— 唯一走得通的路子是系统的分享面板：
+   调起分享面板 → 选「存储图像」→ 进相册。直接下载只会落到「文件」App 里。
+   老设备不支持分享时，退回「长按图片保存」。 */
+function canvasToPngBlob(cv){
+  return new Promise(res=>{ try{ cv.toBlob(b=>res(b), 'image/png'); }catch(e){ res(null); } });
+}
+async function saveToAlbum(){
+  const cv = $('#artCanvas');
+  if(!cv.width){ toast('还没有作品'); return; }
+  const blob = await canvasToPngBlob(cv);
+  if(!blob){ toast('这张存不下来，换「三种尺寸」里那张试试'); return; }
+  const file = new File([blob], fileName('png'), { type:'image/png' });
+  if(navigator.canShare && navigator.canShare({ files:[file] })){
+    try{
+      await navigator.share({ files:[file], title:'我的作品' });
+      toast('在分享面板里选「存储图像」，就进相册了');
+      return;
+    }catch(e){
+      if(e && e.name === 'AbortError') return;      // 是老师自己取消的，不用兜底
+    }
+  }
+  $('#albumImg').src = URL.createObjectURL(blob);   // 兜底：长按保存
+  $('#albumOverlay').classList.add('on');
+  speak('长按图片，存到照片里');
+}
+function closeAlbum(){
+  const im = $('#albumImg');
+  if(im && im.src.indexOf('blob:')===0){ try{ URL.revokeObjectURL(im.src); }catch(e){} }
+  if(im) im.removeAttribute('src');
+  $('#albumOverlay').classList.remove('on');
+}
+$('#albumBtn').addEventListener('click', saveToAlbum);
+$('#albumClose').addEventListener('click', closeAlbum);
+
+/* 保存：一次给出三种文创尺寸 */
+let saveBusy = false;
+async function openSave(){
+  if(saveBusy) return;
+  saveBusy = true;
+  const box = $('#saveVariants');
+  $('#saveOverlay').classList.add('on');
+  const perAspect = (S.bgRole === 'scene' && aiReady());
+  $('#saveNote2').textContent = perAspect
+    ? '整幅 AI 生成模式下，三种比例是各自让模型画一张（不是裁切），所以每次保存会多花 2 次额度、多等一会儿。'
+    : '';
+  box.innerHTML = '<div class="svNote">' + (perAspect
+    ? '正在让模型按这三种比例各画一张…（多花 2 次额度，几十秒）'
+    : '正在准备三种尺寸…（大约几秒）') + '</div>';
+  speak('正在准备三种尺寸');
+  const out = [];
+  for(const v of ART_VARIANTS){
+    try{
+      const cv = await renderVariant(v);
+      out.push({ v: v, url: cv.toDataURL('image/png') });
+      cv.width = cv.height = 1;                       // 及时放掉大画布，别把内存吃满
+    }catch(e){
+      out.push({ v: v, err: e.message || String(e) });
+    }
+  }
+  S.variants = out;
+  box.innerHTML = '';
+  out.forEach((o, i)=>{
+    const d = document.createElement('div');
+    d.className = 'sv';
+    if(o.err){
+      d.innerHTML = '<div class="svNote">' + o.v.label + ' 生成失败：' + o.err + '</div>';
+    }else{
+      d.innerHTML =
+        '<img src="' + o.url + '" alt="' + o.v.label + '">' +
+        '<div class="svMeta"><b>' + o.v.label + '</b><span>' + o.v.use + '</span></div>' +
+        '<button class="btn btn-brass svDl" data-i="' + i + '">保存这一张</button>';
+    }
+    box.appendChild(d);
+  });
+  box.querySelectorAll('.svDl').forEach(btn => btn.addEventListener('click', ()=>{
+    const o = S.variants[+btn.getAttribute('data-i')];
+    if(!o || !o.url) return;
+    const a = document.createElement('a');
+    a.href = o.url; a.download = fileName('png').replace(/\.png$/, '-' + o.v.id + '.png');
+    document.body.appendChild(a); a.click(); a.remove();
+    toast('存下了：' + o.v.label);
+  }));
+  $('#creditTxt').textContent = captionText();
+  saveBusy = false;
+  speak('长按图片，可以存到照片里');
+}
+
+/* ── 老师设置面板 ────────────────────────────────────────────── */
+
+/* ══════════════════════════════════════════════════════════════
+   用 SD 按词条生成元素图 —— 这才是 SD 在这个程序里的主要职责
+
+   每个元素都有自己的英文词条（山 = mountain ridgeline，水 = a quiet pond…）。
+   把它们单独喂给 SD，一次生成一张「单个物体、纯白底」的画，再抠掉白底。
+   这样出来的「山」是一张真正的山，而不是我画的抽象色块 ——
+   对认不出风格化插图的学员，这一步才是真正解决问题的地方。
+
+   生成的图存在本机，之后断网也能用；风格跟着「画面风格」走，
+   所以整幅画的元素是同一套语言，不会有的像蜡笔有的像照片。
+   ══════════════════════════════════════════════════════════════ */
+const ELEM_GEN_PX = 512;
+
+function seedForElement(id){
+  let h = 2166136261;
+  for(let i=0;i<id.length;i++){ h ^= id.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0) % 2147483647;
+}
+async function generateElementArt(el){
+  const img = await sdGenerate(elemGenPrompt(el), seedForElement(el),
+                               ELEM_GEN_PX, ELEM_GEN_PX, null, ELEM_NEG);
+  const url = cutWhiteBackground(img, ELEM_GEN_PX);
+  if(!url) throw new Error('抠白底失败（出来的图可能没有纯白背景），可以重试一次');
+  return url;
+}
+/* 批量生成：可中途停、可只做标记的、可只补还没换过的 */
+async function generateElementLibrary(ids, onStep){
+  const list = ids.slice();
+  const failed = [], skipped = [];
+  S.genStop = false; S.genRunning = true;
+  let done = 0;
+  for(let k=0;k<list.length;k++){
+    if(S.genStop) break;
+    const el = ELEMENTS.find(e => e.id === list[k]);
+    if(!el) continue;
+    if(onStep) onStep(done, list.length, el.n);
+    try{
+      CFG.photos[el.id] = await generateElementArt(el);
+      CFG.artFrom = CFG.artFrom || {};
+      CFG.artFrom[el.id] = 'sd';
+      if((CFG.sdArt||[]).indexOf(el.id) < 0) CFG.sdArt = (CFG.sdArt||[]).concat([el.id]);
+      CFG.marks = (CFG.marks||[]).filter(x => x !== el.id);   // 生成了就不算「看不懂」了
+    }catch(e){
+      failed.push(el.n + '（' + String(e.message||e).slice(0,42) + '）');
+    }
+    done++;
+    photoVer++; clearImgCaches();
+    saveCfg();
+  }
+  S.genRunning = false;
+  buildPhotoGrid();
+  return { done:done, total:list.length, failed:failed, stopped:S.genStop };
+}
+
+/* ══════════════════════════════════════════════════════════════
+   元素图片：把「学员看不懂」这件事变成一张能改的清单
+
+   程序本身没法去网上抓图（也刻意不去），所以这里做的是：
+   老师从设备里选真实照片 → 按文件名自动对应到元素 → 自动裁方压缩。
+   慧灵农场自己的果树、菜地、画室实景拍下来就能用，学员最认这个，
+   而且完全不涉及版权。照片是方形裁切的，画进元素框时按「填满并裁掉多余」处理。
+   ══════════════════════════════════════════════════════════════ */
+
+const PHOTO_PX = 512;            // 存这么大：够画到 1600×1200 的成品上，又不会撑爆本机存储
+
+function toSquareDataUrl(file, size){
+  return new Promise((res, rej)=>{
+    const u = URL.createObjectURL(file);
+    const im = new Image();
+    im.onload = ()=>{
+      try{
+        const s = Math.min(im.naturalWidth, im.naturalHeight);
+        const cv = document.createElement('canvas');
+        cv.width = cv.height = size;
+        cv.getContext('2d').drawImage(im, (im.naturalWidth-s)/2, (im.naturalHeight-s)/2, s, s, 0, 0, size, size);
+        res(cv.toDataURL('image/jpeg', 0.78));
+      }catch(e){ rej(e); }
+      finally{ try{ URL.revokeObjectURL(u); }catch(e){} }
+    };
+    im.onerror = ()=>{ try{ URL.revokeObjectURL(u); }catch(e){} rej(new Error('这张图读不出来')); };
+    im.src = u;
+  });
+}
+/* 文件名 → 元素。山.jpg / mountain.jpg / 01-山.png 都该认得出来。
+   有可能撞上多个（比如「山和水」），就取匹配到的最长那个，避免误配。 */
+function matchElement(filename){
+  const raw = filename.replace(/\.[^.]+$/, '').trim();
+  const low = raw.toLowerCase();
+  let best = null, bestLen = 0;
+  ELEMENTS.forEach(e=>{
+    const id = e.id.toLowerCase();
+    const cands = [ [e.n, e.n.length], [id, id.length] ];
+    cands.forEach(([needle, len])=>{
+      if(needle && low.indexOf(needle) > -1 && len > bestLen){ best = e; bestLen = len; }
+    });
+  });
+  return best;
+}
+async function importPhotoFiles(files, onlyId){
+  const okList = [], noMatch = [];
+  for(const f of files){
+    const el = onlyId ? ELEMENTS.find(e=>e.id === onlyId) : matchElement(f.name);
+    if(!el){ noMatch.push(f.name); continue; }
+    try{
+      CFG.photos[el.id] = await toSquareDataUrl(f, PHOTO_PX);
+      CFG.marks = (CFG.marks||[]).filter(x=>x!==el.id);      // 换了图就不算「看不懂」了
+      okList.push(el.n);
+    }catch(e){ noMatch.push(f.name + '（' + e.message + '）'); }
+  }
+  photoVer++; clearImgCaches();
+  const saved = saveCfg();
+  buildPhotoGrid();
+  return { ok:okList, noMatch:noMatch, saved:saved };
+}
+function buildPhotoGrid(){
+  const box = $('#photoGrid'); if(!box) return;
+  box.innerHTML = '';
+  const only = $('#showMarked') && $('#showMarked').getAttribute('aria-pressed') === 'true';
+  const list = only ? ELEMENTS.filter(e => (CFG.marks||[]).indexOf(e.id) > -1) : ELEMENTS;
+  list.forEach(el=>{
+    const t = document.createElement('button');
+    t.type = 'button'; t.className = 'phItem';
+    t.setAttribute('aria-label', el.n + (photoOf(el) ? '（已换成照片）' : '（手绘）') + '，点开可以换图');
+    const ph = photoOf(el);
+    t.innerHTML = '<div class="phArt">' +
+        (ph ? '<img src="' + ph + '" alt="">' : '<svg viewBox="0 0 100 100">' + el.svg + '</svg>') +
+      '</div><span>' + el.n + '</span>' +
+      (ph ? ('<i class="badge ph">' + (((CFG.artFrom||{})[el.id] === 'sd') ? 'AI 生成' : '照片') + '</i>') : '') +
+      ((CFG.marks||[]).indexOf(el.id) > -1 ? '<i class="badge mk">看不懂</i>' : '');
+    t.addEventListener('click', ()=>openTile(el.id));
+    box.appendChild(t);
+  });
+  const nPh = Object.keys(CFG.photos||{}).length, nMk = (CFG.marks||[]).length;
+  $('#photoStat').textContent =
+    '已换成真实照片：' + nPh + ' / ' + ELEMENTS.length + ' 张' +
+    (nMk ? ('　标记「看不懂」：' + nMk + ' 张 —— 这些就是该换照片的' + (only ? '' : '（点「只看标记」可以只看这几张）')) : '') +
+    '\n照片存在这台设备上。如果要给多台 iPad 用同一套图，点「导出素材包」，把文件传给别的设备再「导入素材包」。';
+}
+function openTile(id){
+  S.tileId = id;
+  const el = ELEMENTS.find(e=>e.id === id); if(!el) return;
+  const ph = photoOf(el);
+  $('#tsArt').innerHTML = ph ? ('<img src="' + ph + '" alt="">') : ('<svg viewBox="0 0 100 100">' + el.svg + '</svg>');
+  $('#tsName').textContent = el.n;
+  $('#tsPick').textContent = ph ? '换另一张照片' : '换成我的照片';
+  $('#tsReset').style.display = ph ? '' : 'none';
+  const marked = (CFG.marks||[]).indexOf(id) > -1;
+  $('#tsMark').textContent = marked ? '取消「看不懂」标记' : '标记：学员看不懂';
+  $('#tileSheet').classList.add('on');
+}
+function closeTile(){ $('#tileSheet').classList.remove('on'); S.tileId = null; }
+async function pickOnePhoto(file){
+  const r = await importPhotoFiles([file], S.tileId);
+  closeTile();
+  toast(r.ok.length ? ('「' + r.ok[0] + '」换成照片了') : ('没换成：' + (r.noMatch[0]||'未知')));
+}
+function exportPack(){
+  const pack = { app:'画布之外', kind:'element-photos', ver:1, at:new Date().toISOString(),
+                 photos:CFG.photos || {}, marks:CFG.marks || [] };
+  const blob = new Blob([JSON.stringify(pack)], { type:'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = '画布之外-元素素材包.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>{ try{ URL.revokeObjectURL(url); }catch(e){} }, 4000);
+  toast('素材包导出了（' + Object.keys(CFG.photos||{}).length + ' 张照片）');
+}
+async function importPack(file){
+  try{
+    const txt = await file.text();
+    const j = JSON.parse(txt);
+    const ph = j && j.photos;
+    if(!ph || typeof ph !== 'object') throw new Error('这个文件里没有 photos 字段');
+    let n = 0;
+    Object.keys(ph).forEach(k=>{ if(ELEMENTS.some(e=>e.id===k) && typeof ph[k]==='string'){ CFG.photos[k]=ph[k]; n++; } });
+    if(Array.isArray(j.marks)) CFG.marks = j.marks.filter(k=>ELEMENTS.some(e=>e.id===k));
+    photoVer++; clearImgCaches();
+    const saved = saveCfg(); buildPhotoGrid();
+    toast('导入了 ' + n + ' 张照片' + (saved ? '' : '（本机存不下，每次上课请重新导入一次）'));
+  }catch(e){ toast('导入失败：' + e.message); }
+}
+
+function buildPool(){
+  const box = $('#poolGrid'); box.innerHTML = '';
+  ['sky','mid','ground','water'].forEach(layer=>{
+    const group = ELEMENTS.filter(e => e.layer === layer);
+    const head = document.createElement('div');
+    head.className = 'poolHead';
+    head.textContent = LAYER_NAME[layer] + '　' + group.length + ' 个';
+    box.appendChild(head);
+    const row = document.createElement('div');
+    row.className = 'poolRow';
+    group.forEach(el => {
+      const b = document.createElement('button');
+      b.className = 'poolItem' + (CFG.locks.indexOf(el.id) !== -1 ? ' lock' : '');
+      b.type = 'button';
+      b.setAttribute('aria-label', el.n + '，点一下锁定，每轮都会出现');
+      b.innerHTML = elementArtHTML(el) + '<span>' + el.n + '</span>';
+      b.addEventListener('click', ()=>{
+        const i = CFG.locks.indexOf(el.id);
+        if(i === -1){ if(CFG.locks.length >= 6){ toast('最多锁定 6 个'); return; } CFG.locks.push(el.id); }
+        else CFG.locks.splice(i,1);
+        b.classList.toggle('lock', CFG.locks.indexOf(el.id) !== -1);
+        saveCfg();
+      });
+      row.appendChild(b);
+    });
+    box.appendChild(row);
+  });
+}
+function setSeg(sel, val, attr){
+  $$(sel + ' .modeBtn').forEach(b =>
+    b.setAttribute('aria-pressed', String(b.getAttribute(attr) === String(val))));
+}
+function aiStatusView(){
+  const el = $('#aiStatus');
+  const p = AI_PROVIDERS[CFG.aiProvider] || {};
+  let cls = 'idle', msg;
+  if(!CFG.ai){
+    cls = 'idle';
+    msg = 'SD 已关闭。现在全部由本地程序生成：不联网、不依赖外部服务、不会失败。';
+  }else if(p.needKey && !CFG.aiKey){
+    cls = 'bad';
+    msg = '这家服务需要 API Key，还没填 —— 所以现在是纯本地生成，一个请求都不会发出去。\n'
+        + '（这是有意的：宁可不调用，也不去换一个注定失败的请求。）\n'
+        + '点下面的「怎么申请 Key（点开看步骤）」。';
+  }else if(!effBase()){
+    cls = 'bad';
+    msg = '还没填服务地址 —— 所以现在是纯本地生成。\n把地址填进上面那一栏，或换一家带默认地址的服务。';
+  }else if(S.lastAiReport){
+    cls = S.lastAiOk ? 'good' : 'bad';
+    msg = S.lastAiReport;
+  }else if(S.lastAiOk === true){
+    cls = 'good';
+    msg = '上次调用成功' + (S.lastAiMs ? '（' + (S.lastAiMs/1000).toFixed(1) + ' 秒）' : '') + '。\n'
+        + '目标：' + effBase() + '\n'
+        + '成图方式：' + (CFG.bgMode === 'full' ? '整幅融合（照着学员构图重画）' : '整幅由 AI 生成（元素被画进去）');
+  }else if(S.lastAiOk === false){
+    cls = 'bad';
+    msg = '上次调用失败：\n' + (S.lastAiErr || '未知原因');
+  }else{
+    msg = '配置看起来是完整的。点右边「测试连接」验一下再上课。\n' + p.hint;
+  }
+  el.className = 'note ' + cls;
+  el.textContent = msg;
+}
+function syncPanel(){
+  $('#setCount').value = CFG.count|0;
+  $('#setCount2').value= CFG.workNo|0;
+  $('#setVoice').setAttribute('aria-checked', String(!!CFG.voice));
+  $('#setAI').setAttribute('aria-checked', String(!!CFG.ai));
+
+  // ── 出图服务 ──
+  const prov = AI_PROVIDERS[CFG.aiProvider] || AI_PROVIDERS.a1111;
+  $('#sdBox').classList.toggle('on', !!CFG.ai);
+  setSeg('#setProvider', CFG.aiProvider, 'data-p');
+  setSeg('#setBg', CFG.bgMode || 'scene', 'data-b');
+  setSeg('#setSize', CFG.aiSize, 'data-s');
+  setSeg('#setMode', CFG.mode || 'dream', 'data-m');
+  setSeg('#setStyle', CFG.style || 'child', 'data-y');
+  $('#setBase').value  = CFG.aiBase || '';
+  $('#setKey').value   = CFG.aiKey || '';
+  $('#setModel').value = CFG.aiModel || '';
+  $('#setModel').placeholder = prov.modelPh || '按对方文档填';
+  const dl = $('#modelList');
+  if(dl){
+    dl.innerHTML = '';
+    (AI_MODELS[CFG.aiProvider] || []).forEach(m=>{
+      const o = document.createElement('option'); o.value = m; dl.appendChild(o);
+    });
+  }
+  $('#setExtra').value = CFG.aiExtra || '';
+  $('#setSteps').value = CFG.aiSteps|0;
+  $('#setStrength').value = CFG.aiStrength;
+  $('#rowKey').classList.toggle('off', !prov.needKey);
+  $('#rowStrength').classList.toggle('on', (CFG.bgMode === 'full') && prov.img2img);
+  $('#sdProvHint').textContent = prov.hint;
+  $('#sdBaseHint').textContent = prov.base
+    ? ('留空就用 ' + prov.base + '；只在指向自建服务时才需要手填')
+    : ('例：' + prov.basePh);
+  aiStatusView();
+  buildPhotoGrid();
+
+  $('#poolN1').textContent = ELEMENTS.length;
+  $('#poolN2').textContent = ELEMENTS.length;
+  buildPool();
+}
+
+$$('#setStyle .modeBtn').forEach(b => b.addEventListener('click', ()=>{
+  CFG.style = b.getAttribute('data-y'); saveCfg(); syncPanel(); sfx.tap();
+  toast('画面风格：' + (STYLES[CFG.style]||{}).label + '（下一幅生效）');
+  speak((STYLES[CFG.style]||{}).label || '');
+}));
+$$('#setMode .modeBtn').forEach(b => b.addEventListener('click', ()=>{
+  CFG.mode = b.getAttribute('data-m'); saveCfg(); syncPanel();
+  sfx.tap();
+  const label = { real:'写实', dream:'梦幻', abstract:'抽象' }[CFG.mode] || '';
+  toast('构图方式：' + label + '（下一幅生效）');
+  speak(label);
+}));
+$$('#setProvider .modeBtn').forEach(b => b.addEventListener('click', ()=>{
+  CFG.aiProvider = b.getAttribute('data-p');
+  const p = AI_PROVIDERS[CFG.aiProvider];
+  if(CFG.bgMode === 'full' && !p.img2img){
+    CFG.bgMode = 'scene';
+    toast('这个接口不支持图生图，已切回「整幅 AI 生成」');
+  }
+  S.lastAiOk = null; S.lastAiErr = '';
+  if(!CFG.aiModel || Object.keys(AI_PROVIDERS).some(k => (AI_PROVIDERS[k].modelPh||'').indexOf(CFG.aiModel) > -1))
+    CFG.aiModel = (AI_PROVIDERS[CFG.aiProvider]||{}).modelPh && /^[\w\/.\-]+$/.test(AI_PROVIDERS[CFG.aiProvider].modelPh.trim())
+      ? AI_PROVIDERS[CFG.aiProvider].modelPh : CFG.aiModel;
+  saveCfg(); syncPanel(); sfx.tap();
+}));
+$$('#setBg .modeBtn').forEach(b => b.addEventListener('click', ()=>{
+  const r = b.getAttribute('data-b');
+  const p = AI_PROVIDERS[CFG.aiProvider] || AI_PROVIDERS.a1111;
+  if(r === 'full' && !p.img2img){ toast('当前引擎不支持 img2img，只能画背景层'); return; }
+  CFG.bgMode = r; saveCfg(); syncPanel(); sfx.tap();
+  if(r === 'scene') toast('整幅由 AI 生成：元素会被画进同一张画，不再叠加');
+  if(r === 'full')  toast('整幅融合：署名条会改成「整幅由 AI 重绘」');
+}));
+$$('#setSize .modeBtn').forEach(b => b.addEventListener('click', ()=>{
+  CFG.aiSize = parseInt(b.getAttribute('data-s'),10) || 0; saveCfg(); syncPanel(); sfx.tap();
+}));
+$('#setBase').addEventListener('change', e => { CFG.aiBase = e.target.value.trim(); saveCfg(); S.lastAiOk = null; aiStatusView(); });
+$('#setKey').addEventListener('change',   e => { CFG.aiKey = e.target.value.trim(); saveCfg(); });
+$('#setModel').addEventListener('change', e => { CFG.aiModel = e.target.value.trim(); saveCfg(); });
+$('#setExtra').addEventListener('change', e => {
+  const v = e.target.value.trim();
+  if(v){ try{ JSON.parse(v); }catch(err){ toast('这段 JSON 不合法，没有保存'); return; } }
+  CFG.aiExtra = v; saveCfg(); S.lastAiOk = null; aiStatusView(); });
+$('#setSteps').addEventListener('change', e => {
+  CFG.aiSteps = clamp(parseInt(e.target.value,10) || 28, 6, 80); e.target.value = CFG.aiSteps; saveCfg(); });
+$('#setStrength').addEventListener('change', e => {
+  CFG.aiStrength = clamp(parseFloat(e.target.value) || 0.52, 0.2, 0.85); e.target.value = CFG.aiStrength; saveCfg(); });
+$('#testAI').addEventListener('click', async ()=>{
+  const btn = $('#testAI');
+  btn.disabled = true; btn.textContent = '正在逐项检查…';
+  S.lastAiOk = null; aiStatusView();
+  const r = await testAI();
+  btn.disabled = false; btn.textContent = '测试连接';
+  S.lastAiOk = r.ok; S.lastAiErr = r.ok ? '' : r.report;
+  S.lastAiReport = r.report;
+  aiStatusView();
+  toast(r.ok ? '连通了。详细结果看下面的诊断。' : '没连上。下面的诊断写清了卡在哪一步。');
+});
+$('#aiStatus').addEventListener('click', ()=>{ $('#aiStatus').classList.toggle('full'); });
+
+/* ── 元素图片：批量换图 / 素材包 / 单张操作 ── */
+$('#bulkPhoto').addEventListener('click', ()=>$('#filePhotos').click());
+$('#importPack').addEventListener('click', ()=>$('#filePack').click());
+$('#exportPackBtn').addEventListener('click', exportPack);
+$('#filePhotos').addEventListener('change', async e=>{
+  const fs = Array.prototype.slice.call(e.target.files || []);
+  e.target.value = '';
+  if(!fs.length) return;
+  toast('正在处理 ' + fs.length + ' 张照片…', 1200);
+  const r = await importPhotoFiles(fs);
+  let m = '换了 ' + r.ok.length + ' 张';
+  if(r.noMatch.length) m += '；' + r.noMatch.length + ' 张没对上（文件名里要有元素名或英文名，比如 山.jpg、mountain.jpg）';
+  if(!r.saved) m += '。本机存不下这么多，请点「导出素材包」存成文件，下次上课用「导入素材包」';
+  toast(m, 5600);
+});
+$('#fileOne').addEventListener('change', async e=>{
+  const f = (e.target.files || [])[0]; e.target.value = '';
+  if(f) await pickOnePhoto(f);
+});
+$('#filePack').addEventListener('change', async e=>{
+  const f = (e.target.files || [])[0]; e.target.value = '';
+  if(f) await importPack(f);
+});
+$('#showMarked').addEventListener('click', ()=>{
+  const b = $('#showMarked'), on = b.getAttribute('aria-pressed') !== 'true';
+  b.setAttribute('aria-pressed', String(on)); buildPhotoGrid();
+  if(on && !(CFG.marks||[]).length) toast('还没标记过。点开某张图，选「标记：学员看不懂」');
+});
+$('#clearMarks').addEventListener('click', ()=>{
+  CFG.marks = []; saveCfg(); buildPhotoGrid(); toast('标记清空了');
+});
+/* ── 用 SD 批量生成元素图 ── */
+function genScopeIds(){
+  const on = [].find.call(document.querySelectorAll('#genScope .modeBtn'),
+    b => b.getAttribute('aria-pressed') === 'true');
+  const scope = on ? on.getAttribute('data-g') : 'marked';
+  if(scope === 'all')     return ELEMENTS.map(e => e.id);
+  if(scope === 'missing') return ELEMENTS.filter(e => !photoOf(e)).map(e => e.id);
+  return (CFG.marks || []).slice();
+}
+function genPick(){
+  const n = genScopeIds().length;
+  const btn = $('#genStart');
+  if(btn) btn.disabled = !n || !!S.genRunning;
+  const txt = $('#genText');
+  if(txt && !S.genRunning)
+    txt.textContent = n ? ('选好了 ' + n + ' 个元素') : '这个范围里没有需要生成的';
+}
+function refreshGenNums(){
+  const m = (CFG.marks || []).length, miss = ELEMENTS.filter(e => !photoOf(e)).length;
+  if($('#genN1')) $('#genN1').textContent = m;
+  if($('#genN2')) $('#genN2').textContent = miss;
+}
+function openGen(){
+  S.genStop = false;
+  const cur = (CFG.marks||[]).length ? 'marked' : 'missing';
+  $('#genScope').setAttribute('data-cur', cur);
+  refreshGenNums();
+  setSeg('#genScope', cur, 'data-g');
+  $('#genFail').textContent = '';
+  $('#genBar').firstElementChild.style.width = '0';
+  genPick();
+  $('#genSheet').classList.add('on');
+}
+function closeGen(){ $('#genSheet').classList.remove('on'); }
+$('#genElems').addEventListener('click', openGen);
+$('#genClose').addEventListener('click', closeGen);
+$$('#genScope .modeBtn').forEach(b => b.addEventListener('click', ()=>{
+  setSeg('#genScope', b.getAttribute('data-g'), 'data-g'); sfx.tap(); genPick();
+}));
+$('#genStopBtn').addEventListener('click', ()=>{ S.genStop = true; toast('正在收尾，已生成的会留下'); });
+$('#genStart').addEventListener('click', async ()=>{
+  const ids = genScopeIds();
+  if(!ids.length){ toast('这个范围里没有需要生成的'); return; }
+  if(!aiReady()){ toast('还没配好出图服务：先填 Key 并点「测试连接」确认是绿的'); return; }
+  S.genRunning = true; S.genStop = false;
+  $('#genStart').disabled = true; $('#genStopBtn').disabled = false;
+  $('#genFail').textContent = '';
+  S.sdRole = 'elem';
+  const r = await generateElementLibrary(ids, (done, total, name)=>{
+    $('#genBar').firstElementChild.style.width = (done/total*100).toFixed(1) + '%';
+    $('#genText').textContent = '正在生成第 ' + (done+1) + ' / ' + total + ' 个：' + name;
+  });
+  $('#genBar').firstElementChild.style.width = '100%';
+  // 先刷新范围与计数，最后再写结果 —— 不然结果会被范围提示顶掉，老师看不到「成功几个」
+  refreshGenNums(); genPick(); buildPhotoGrid();
+  $('#genText').textContent = (r.stopped ? '停下了。' : '完成了。')
+    + '成功 ' + (r.done - r.failed.length) + ' 个，共 ' + r.done + ' 个';
+  $('#genFail').textContent = r.failed.length
+    ? ('这些没成功（多为抠白底失败，再点一次「开始生成」会重试）：\n' + r.failed.slice(0,10).join('\n')) : '';
+  $('#genStart').disabled = false; $('#genStopBtn').disabled = true;
+  if(r.done - r.failed.length > 0) toast('生成了 ' + (r.done - r.failed.length) + ' 个元素的图');
+});
+$('#tsClose').addEventListener('click', closeTile);
+$('#tsPick').addEventListener('click', ()=>$('#fileOne').click());
+$('#tsReset').addEventListener('click', ()=>{
+  if(!S.tileId) return;
+  delete CFG.photos[S.tileId]; photoVer++; clearImgCaches(); saveCfg();
+  closeTile(); buildPhotoGrid(); toast('已还原成手绘');
+});
+$('#tsMark').addEventListener('click', ()=>{
+  if(!S.tileId) return;
+  const id = S.tileId, i = (CFG.marks||[]).indexOf(id);
+  if(i > -1) CFG.marks.splice(i,1); else CFG.marks.push(id);
+  saveCfg(); closeTile(); buildPhotoGrid();
+  toast(i > -1 ? '取消标记了' : '标记了 —— 换照片时优先换这几个');
+});
+$('#setCount').addEventListener('change', e => { CFG.count = clamp(parseInt(e.target.value,10)||10, 4, 16); e.target.value = CFG.count; saveCfg(); });
+$('#setCount2').addEventListener('change', e => { CFG.workNo = clamp(parseInt(e.target.value,10)||1, 1, 9999); e.target.value = CFG.workNo; saveCfg(); });
+$('#resetCount').addEventListener('click', () => { CFG.workNo = 1; saveCfg(); syncPanel(); toast('作品计数归零'); });
+function bindSwitch(sel, key, onMsg){
+  const el = $(sel);
+  const flip = ()=>{ CFG[key] = !CFG[key]; el.setAttribute('aria-checked', String(!!CFG[key])); saveCfg(); if(onMsg) onMsg(CFG[key]); };
+  el.addEventListener('click', flip);
+  el.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); flip(); } });
+}
+bindSwitch('#setVoice', 'voice', v => { if(v) speak('语音打开了'); else if('speechSynthesis' in window) speechSynthesis.cancel(); });
+bindSwitch('#setAI', 'ai', v => { syncPanel(); toast(v ? 'SD 已打开' : 'SD 已关闭，全部本地生成'); });
+
+/* ── 事件绑定 ────────────────────────────────────────────────── */
+$('#startBtn').addEventListener('click', async ()=>{
+  sfx.tap(); buzz(18);
+  try{ AC = AC || new (window.AudioContext||window.webkitAudioContext)(); if(AC.state==='suspended') AC.resume(); }catch(e){}
+  pickVoice();                                   // iOS 需要一次用户手势后才拿得到中文语音
+  S.deck = buildDeck(); S.idx = 0; S.liked = []; S.disliked = [];
+  S.zeroRetry = 0; S.busy = false;
+  S.seed = (Math.random()*1e9)|0;
+  show('s-pick'); showCard();
+});
+$('#yesBtn').addEventListener('click', ()=>decide(true));
+$('#noBtn').addEventListener('click',  ()=>decide(false));
+$('#speakBtn').addEventListener('click', e => { e.stopPropagation(); speak(S.deck[S.idx] ? S.deck[S.idx].n : ''); });
+$('#undoBtn').addEventListener('click', e => { e.stopPropagation(); if(S.busy || S.idx === 0) return; sfx.tap(); stepBack(); });
+$('#backBtn').addEventListener('click', ()=>{ if(S.busy) return; sfx.tap(); show('s-pick'); stepBack(); });
+$('#makeBtn').addEventListener('click', async ()=>{
+  if(S.busy) return; S.busy = true;
+  sfx.tap(); buzz(24);
+  await make();
+  S.busy = false;
+});
+$('#retryBtn').addEventListener('click', async ()=>{
+  if(S.busy) return;
+  S.busy = true; sfx.tap();
+  try{ await make(); } finally { S.busy = false; }
+});
+$('#saveBtn').addEventListener('click', openSave);
+$('#saveClose').addEventListener('click', ()=>{ $('#saveOverlay').classList.remove('on'); sfx.tap(); });
+$('#copyCredit').addEventListener('click', async ()=>{
+  const t = captionText();
+  try{ await navigator.clipboard.writeText(t); toast('已复制，可以贴到商品卡上'); }
+  catch(e){ toast('复制不了，请手动选中这行字'); }
+});
+$('#againBtn').addEventListener('click', ()=>{ sfx.tap(); buzz(20); again(); });
+$('#gear').addEventListener('click', ()=>{ $('#panel').classList.add('on'); syncPanel(); });
+$('#panelClose').addEventListener('click', ()=>{ $('#panel').classList.remove('on'); sfx.tap(); });
+
+/* 键盘兜底：老师在电脑上演示时用 ← → 也能走流程 */
+document.addEventListener('keydown', e => {
+  if($('#panel').classList.contains('on')) return;
+  if(curScreen() !== 's-pick') return;
+  if(e.key === 'ArrowRight'){ e.preventDefault(); decide(true); }
+  else if(e.key === 'ArrowLeft'){ e.preventDefault(); decide(false); }
+});
+function curScreen(){
+  const on = document.querySelector('.screen.on');
+  return on ? on.id : '';
+}
+
+/* ── 启动 ────────────────────────────────────────────────────── */
+async function init(){
+  loadCfg();
+  buildSwatches();
+  syncPanel();
+
+  $('#demoCanvas').width = PREV_W; $('#demoCanvas').height = PREV_H;
+  $('#previewCanvas').width = PREV_W; $('#previewCanvas').height = PREV_H;
+
+  const demo = ['sun','cloud','birds','mountain','pine','house','flower','grass','pond','boat']
+    .map(id => ELEMENTS.find(e => e.id === id)).filter(Boolean);
+  await drawArt($('#demoCanvas'), buildPlan(demo, 20260925, 'dream'), PALETTES[0], { seed: 20260925 });
+
+  // 预热：把常用尺寸的元素图先解出来，正式作画时不会闪一下
+  ['dream','real'].forEach(mode=>{
+    const w = buildPlan(ELEMENTS.slice(0, 26), 7, mode);
+    placementsOf(w).forEach(p => getImg(p.el, pxFor(p, PREV_H)));
+  });
+}
+init();
+
+</script>
+</body>
+</html>
